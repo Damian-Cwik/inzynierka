@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveReservationTime } from "./reservations.time.js";
+import { listDatesInRange, resolveReservationTime } from "./reservations.time.js";
 
 // 2026-10-21 12:00 w Warszawie (+02:00)
 const NOW = new Date("2026-10-21T10:00:00.000Z");
@@ -16,23 +16,44 @@ describe("resolveReservationTime", () => {
     });
   });
 
-  it("odrzuca godziny poza oknem 08:00-18:00", () => {
-    expect(resolve("2026-10-22", "07:45", "08:30").ok).toBe(false);
-    expect(resolve("2026-10-22", "17:30", "18:15").ok).toBe(false);
+  it("akceptuje koniec doby 23:59 (= północ następnego dnia)", () => {
+    expect(resolve("2026-10-22", "20:00", "23:59")).toEqual({
+      ok: true,
+      startTime: "2026-10-22T18:00:00.000Z",
+      endTime: "2026-10-22T22:00:00.000Z",
+    });
   });
 
-  it("odrzuca 02:30 (poza oknem, przed konwersją)", () => {
-    expect(resolve("2026-10-22", "02:30", "03:00").ok).toBe(false);
+  it("akceptuje przedział dłuższy niż 4 h, także cały dzień 00:00 - 23:59", () => {
+    expect(resolve("2026-10-22", "00:00", "23:59")).toEqual({
+      ok: true,
+      startTime: "2026-10-21T22:00:00.000Z",
+      endTime: "2026-10-22T22:00:00.000Z",
+    });
+  });
+
+  it("akceptuje rezerwację od 00:00", () => {
+    expect(resolve("2026-10-22", "00:00", "02:00")).toEqual({
+      ok: true,
+      startTime: "2026-10-21T22:00:00.000Z",
+      endTime: "2026-10-22T00:00:00.000Z",
+    });
+  });
+
+  it("odrzuca start o 23:59 (poza siatką 15 min)", () => {
+    expect(resolve("2026-10-22", "23:59", "23:59").ok).toBe(false);
   });
 
   it("odrzuca godziny spoza siatki 15 min", () => {
     expect(resolve("2026-10-22", "10:10", "11:00").ok).toBe(false);
+    expect(resolve("2026-10-22", "10:00", "23:55").ok).toBe(false);
   });
 
-  it("pilnuje min/max długości", () => {
+  it("pilnuje minimalnej długości (15 min), bez limitu maksymalnego", () => {
     expect(resolve("2026-10-22", "10:00", "10:00").ok).toBe(false);
+    expect(resolve("2026-10-22", "10:00", "10:15").ok).toBe(true);
     expect(resolve("2026-10-22", "09:00", "13:00").ok).toBe(true);
-    expect(resolve("2026-10-22", "09:00", "13:15").ok).toBe(false);
+    expect(resolve("2026-10-22", "09:00", "13:15").ok).toBe(true);
   });
 
   it("odrzuca przeszłość", () => {
@@ -46,5 +67,25 @@ describe("resolveReservationTime", () => {
 
   it("odrzuca nieistniejącą datę", () => {
     expect(resolve("2026-11-31", "10:00", "11:00").ok).toBe(false);
+  });
+});
+
+describe("listDatesInRange", () => {
+  it("zwraca wszystkie dni włącznie z końcem", () => {
+    expect(listDatesInRange("2026-10-30", "2026-11-02")).toEqual([
+      "2026-10-30",
+      "2026-10-31",
+      "2026-11-01",
+      "2026-11-02",
+    ]);
+  });
+
+  it("dla jednego dnia zwraca jeden element", () => {
+    expect(listDatesInRange("2026-10-30", "2026-10-30")).toEqual(["2026-10-30"]);
+  });
+
+  it("odrzuca odwrócony zakres i niepoprawne daty", () => {
+    expect(listDatesInRange("2026-10-31", "2026-10-30")).toBeNull();
+    expect(listDatesInRange("2026-11-31", "2026-11-31")).toBeNull();
   });
 });

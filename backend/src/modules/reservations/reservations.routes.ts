@@ -8,15 +8,25 @@ import { requireAuth } from "../auth/auth.middleware.js";
 import type { AuthEnv } from "../auth/auth.middleware.js";
 import { broadcastRoomsInvalidate } from "../realtime/ws.hub.js";
 import {
-  createReservation,
+  createReservations,
   deleteReservation,
   listMyReservations,
 } from "./reservations.service.js";
-import { resolveReservationTime } from "./reservations.time.js";
+import {
+  END_OF_DAY_LABEL,
+  MAX_RANGE_DAYS,
+  listDatesInRange,
+  resolveReservationTime,
+} from "./reservations.time.js";
 
 const createSchema = z.object({
   roomId: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Data końcowa zakresu (włącznie). Brak = jeden dzień. */
+  endDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   start: z.string().regex(/^\d{2}:\d{2}$/),
   end: z.string().regex(/^\d{2}:\d{2}$/),
   title: z.string().trim().min(1).max(100),
@@ -30,17 +40,46 @@ reservations.post("/", zValidator("json", createSchema), (c) => {
   const input = c.req.valid("json");
   const { sub: userId } = c.get("jwtPayload");
 
-  const time = resolveReservationTime(input);
-  if (!time.ok) {
-    return c.json({ success: false, error: time.reason }, 422);
+  const endDate = input.endDate ?? input.date;
+  const dates = listDatesInRange(input.date, endDate);
+  if (!dates) {
+    return c.json(
+      { success: false, error: "Niepoprawny zakres dat" },
+      422,
+    );
+  }
+  if (dates.length > MAX_RANGE_DAYS) {
+    return c.json(
+      {
+        success: false,
+        error: `Zakres może obejmować maksymalnie ${MAX_RANGE_DAYS} dni`,
+      },
+      422,
+    );
+  }
+
+  const slots: { date: string; startTime: string; endTime: string }[] = [];
+  for (const date of dates) {
+    const time = resolveReservationTime({
+      date,
+      start: input.start,
+      end: input.end,
+    });
+    if (!time.ok) {
+      return c.json({ success: false, error: time.reason }, 422);
+    }
+    slots.push({
+      date,
+      startTime: time.startTime,
+      endTime: time.endTime,
+    });
   }
 
   try {
-    const result = createReservation(db, {
+    const result = createReservations(db, {
       userId,
       roomId: input.roomId,
-      startTime: time.startTime,
-      endTime: time.endTime,
+      slots: slots.map(({ startTime, endTime }) => ({ startTime, endTime })),
       title: input.title,
     });
 
@@ -55,7 +94,13 @@ reservations.post("/", zValidator("json", createSchema), (c) => {
     }
     if (result === "SLOT_TAKEN") {
       return c.json(
-        { success: false, error: "Ten termin jest już zajęty" },
+        {
+          success: false,
+          error:
+            dates.length > 1
+              ? "Co najmniej jeden termin w wybranym zakresie jest już zajęty"
+              : "Ten termin jest już zajęty",
+        },
         409,
       );
     }
@@ -67,14 +112,13 @@ reservations.post("/", zValidator("json", createSchema), (c) => {
       {
         success: true,
         data: {
-          id: result.id,
-          booking: {
-            id: result.id,
-            date: input.date,
+          bookings: result.map((row, index) => ({
+            id: row.id,
+            date: slots[index]?.date ?? input.date,
             start: input.start,
             end: input.end,
-            title: result.title,
-          },
+            title: row.title,
+          })),
         },
       },
       201,
@@ -92,6 +136,8 @@ reservations.get("/mine", (c) => {
     const data = rows.map((row) => {
       const start = utcToWall(row.startTime);
       const end = utcToWall(row.endTime);
+      // Koniec o północy zapisany jako 00:00 dnia następnego -> pokazujemy 23:59.
+      const endTime = end.date === start.date ? end.time : END_OF_DAY_LABEL;
       return {
         id: row.id,
         roomId: row.roomId,
@@ -99,7 +145,7 @@ reservations.get("/mine", (c) => {
         roomName: row.roomName,
         date: start.date,
         start: start.time,
-        end: end.time,
+        end: endTime,
         title: row.title,
       };
     });

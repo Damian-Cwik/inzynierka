@@ -20,14 +20,15 @@ export interface Booking {
 export interface CreateBookingPayload {
   roomId: string;
   date: string;
+  /** Data końcowa zakresu (włącznie); ta sama godzina rezerwowana każdego dnia. */
+  endDate?: string;
   start: string;
   end: string;
   title: string;
 }
 
 export interface CreateBookingResponse {
-  id: string;
-  booking: Booking;
+  bookings: Booking[];
 }
 
 export interface MyReservation {

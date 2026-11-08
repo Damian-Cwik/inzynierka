@@ -7,25 +7,29 @@ import type {
 import { useCampusNow } from "@/hooks/useCampusNow";
 import { campusNow } from "@/lib/campusTime";
 import type { WallTime } from "@/lib/campusTime";
+import { listDatesInRange } from "@/lib/date";
 import type { Booking, DragMode, Room, RoomStatus } from "@/types/dashboard";
 
-export const DAY_START = 8 * 60;
-export const DAY_END = 18 * 60;
+/** Pełna doba: 00:00 - koniec doby (wyświetlany jako 23:59). */
+export const DAY_START = 0;
+export const DAY_END = 24 * 60;
+const END_OF_DAY_LABEL = "23:59";
 export const DAY_DURATION = DAY_END - DAY_START;
 export const SNAP_MINUTES = 15;
 export const MIN_DURATION = 15;
-export const MAX_DURATION = 240;
-
 export type DragStartEvent =
   ReactMouseEvent<HTMLElement> | ReactTouchEvent<HTMLElement>;
 type PointerLikeEvent = MouseEvent | TouchEvent | DragStartEvent;
 
+/** "23:59" jako koniec rezerwacji oznacza koniec doby (1440 min). */
 export const parseTime = (timeStr: string): number => {
+  if (timeStr === END_OF_DAY_LABEL) return DAY_END;
   const [h, m] = timeStr.split(":").map(Number);
   return (h ?? 0) * 60 + (m ?? 0);
 };
 
 export const formatTime = (minutes: number): string => {
+  if (minutes >= DAY_END) return END_OF_DAY_LABEL;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
@@ -93,7 +97,6 @@ export const clampStart = (start: number, duration: number): number => {
 
 export const clampDuration = (duration: number, start: number): number => {
   if (duration < MIN_DURATION) return MIN_DURATION;
-  if (duration > MAX_DURATION) return MAX_DURATION;
   if (start + duration > DAY_END) return DAY_END - start;
   return duration;
 };
@@ -136,6 +139,7 @@ export function useTimelineBooking(
   selectedDate: string,
   initialStart?: number,
   initialDuration: number = 45,
+  endDate: string = selectedDate,
 ): UseTimelineBookingResult {
   const now = useCampusNow();
   const [selectedStart, setSelectedStart] = useState<number>(
@@ -217,8 +221,11 @@ export function useTimelineBooking(
     };
   }, [dragMode]);
 
+  // Kolizja w którymkolwiek dniu zakresu [selectedDate, endDate].
   const isOverlapping = selectedRoom
-    ? hasOverlap(selectedRoom.bookings, selectedDate, selectedStart, duration)
+    ? listDatesInRange(selectedDate, endDate).some((date) =>
+        hasOverlap(selectedRoom.bookings, date, selectedStart, duration),
+      )
     : false;
   const roomStatus: RoomStatus = selectedRoom
     ? getRoomStatus(selectedRoom.bookings, now)

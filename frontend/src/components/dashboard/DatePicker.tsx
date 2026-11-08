@@ -5,18 +5,25 @@ import { MonthCalendar } from "@/components/dashboard/MonthCalendar";
 import {
   BOOKING_HORIZON_DAYS,
   addDays,
-  formatDateLabel,
-  formatDateLong,
+  formatDateRangeLabel,
+  formatDateRangeLong,
   getTodayIsoDate,
 } from "@/lib/date";
 
 interface DatePickerProps {
+  /** Data początkowa zakresu (YYYY-MM-DD). */
   value: string;
-  onChange: (isoDate: string) => void;
+  /** Data końcowa zakresu, włącznie (YYYY-MM-DD, >= value). */
+  endValue: string;
+  onChange: (startDate: string, endDate: string) => void;
 }
 
-export function DatePicker({ value, onChange }: DatePickerProps) {
+export function DatePicker({ value, endValue, onChange }: DatePickerProps) {
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [draftStart, setDraftStart] = useState<string>(value);
+  const [draftEnd, setDraftEnd] = useState<string>(endValue);
+  // Czy kolejne kliknięcie ma ustawić datę końcową (po wyborze pierwszego dnia).
+  const [isAwaitingEnd, setIsAwaitingEnd] = useState<boolean>(false);
 
   const today = getTodayIsoDate();
   const maxDate = addDays(today, BOOKING_HORIZON_DAYS);
@@ -37,14 +44,45 @@ export function DatePicker({ value, onChange }: DatePickerProps) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
 
-  const shiftDay = (delta: number): void => {
-    const next = addDays(value, delta);
-    if (next < today || next > maxDate) return;
-    onChange(next);
+  const openPicker = (): void => {
+    setDraftStart(value);
+    setDraftEnd(endValue);
+    setIsAwaitingEnd(false);
+    setIsOpen(true);
   };
 
-  const selectDate = (isoDate: string): void => {
-    onChange(isoDate);
+  // Strzałki przesuwają cały zakres o jeden dzień, zachowując jego długość.
+  const shiftRange = (delta: number): void => {
+    const nextStart = addDays(value, delta);
+    const nextEnd = addDays(endValue, delta);
+    if (nextStart < today || nextEnd > maxDate) return;
+    onChange(nextStart, nextEnd);
+  };
+
+  const handleDayClick = (isoDate: string): void => {
+    if (!isAwaitingEnd) {
+      setDraftStart(isoDate);
+      setDraftEnd(isoDate);
+      setIsAwaitingEnd(true);
+      return;
+    }
+
+    if (isoDate < draftStart) {
+      setDraftEnd(draftStart);
+      setDraftStart(isoDate);
+    } else {
+      setDraftEnd(isoDate);
+    }
+    setIsAwaitingEnd(false);
+  };
+
+  const applyRange = (): void => {
+    onChange(draftStart, draftEnd);
+    setIsOpen(false);
+  };
+
+  const pickToday = (): void => {
+    onChange(today, today);
     setIsOpen(false);
   };
 
@@ -60,7 +98,7 @@ export function DatePicker({ value, onChange }: DatePickerProps) {
           type="button"
           aria-label="Poprzedni dzień"
           disabled={value <= today}
-          onClick={() => shiftDay(-1)}
+          onClick={() => shiftRange(-1)}
           className={arrowClass}
         >
           <ChevronLeft className="h-4 w-4 stroke-3" />
@@ -68,20 +106,20 @@ export function DatePicker({ value, onChange }: DatePickerProps) {
 
         <button
           type="button"
-          aria-label={`Wybierz datę, obecnie: ${formatDateLong(value)}`}
+          aria-label={`Wybierz zakres dat, obecnie: ${formatDateRangeLong(value, endValue)}`}
           aria-haspopup="dialog"
-          onClick={() => setIsOpen(true)}
-          className="flex w-36 items-center justify-center gap-2 rounded-full px-2 py-1 text-sm font-extrabold text-gray-900 transition-colors hover:bg-[#F4F9F8]"
+          onClick={openPicker}
+          className="flex w-52 items-center justify-center gap-2 rounded-full px-2 py-1 text-sm font-extrabold text-gray-900 transition-colors hover:bg-[#F4F9F8]"
         >
           <CalendarDays className="h-4 w-4 shrink-0 text-[#0F5C4E]" />
-          <span className="truncate">{formatDateLabel(value)}</span>
+          <span className="truncate">{formatDateRangeLabel(value, endValue)}</span>
         </button>
 
         <button
           type="button"
           aria-label="Następny dzień"
-          disabled={value >= maxDate}
-          onClick={() => shiftDay(1)}
+          disabled={endValue >= maxDate}
+          onClick={() => shiftRange(1)}
           className={arrowClass}
         >
           <ChevronRight className="h-4 w-4 stroke-3" />
@@ -93,7 +131,7 @@ export function DatePicker({ value, onChange }: DatePickerProps) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Wybór daty"
+            aria-label="Wybór zakresu dat"
             onClick={() => setIsOpen(false)}
             className="fixed inset-0 z-90 flex items-end justify-center bg-gray-900/40 p-4 backdrop-blur-sm sm:items-center"
           >
@@ -104,10 +142,10 @@ export function DatePicker({ value, onChange }: DatePickerProps) {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h3 className="text-xl font-bold text-gray-900">
-                    Wybierz datę
+                    Wybierz zakres dat
                   </h3>
                   <p className="mt-1 text-sm text-gray-500">
-                    {formatDateLong(value)}
+                    {formatDateRangeLong(draftStart, draftEnd)}
                   </p>
                 </div>
                 <button
@@ -120,17 +158,32 @@ export function DatePicker({ value, onChange }: DatePickerProps) {
                 </button>
               </div>
 
+              <p className="-mb-2 text-xs font-bold text-[#0F5C4E]">
+                {isAwaitingEnd
+                  ? "Teraz wybierz datę końcową"
+                  : "Kliknij datę początkową, a potem końcową"}
+              </p>
+
               <MonthCalendar
-                value={value}
+                value={draftStart}
+                endValue={draftEnd}
                 minDate={today}
                 maxDate={maxDate}
-                onSelect={selectDate}
+                onSelect={handleDayClick}
               />
 
               <button
                 type="button"
-                disabled={value === today}
-                onClick={() => selectDate(today)}
+                onClick={applyRange}
+                className="w-full rounded-full bg-[#0F5C4E] py-3.5 text-sm font-bold text-white shadow-lg shadow-[#0F5C4E]/20 transition-colors hover:bg-[#0B443A]"
+              >
+                Zastosuj zakres
+              </button>
+
+              <button
+                type="button"
+                disabled={value === today && endValue === today}
+                onClick={pickToday}
                 className="w-full rounded-full bg-[#E6F0EE] py-3.5 text-sm font-bold text-[#0F5C4E] transition-colors hover:bg-[#D0E3DF] disabled:cursor-not-allowed disabled:bg-[#F7F8FA] disabled:text-gray-400"
               >
                 Przejdź do dzisiaj

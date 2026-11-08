@@ -29,6 +29,8 @@ function DashboardIndex() {
     selectFloor,
   } = useCampusSelection();
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIsoDate);
+  const [selectedEndDate, setSelectedEndDate] =
+    useState<string>(getTodayIsoDate);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -45,7 +47,18 @@ function DashboardIndex() {
   const selectedRoom: Room | null =
     rooms.find((r) => r.id === selectedRoomId) ?? rooms[0] ?? null;
 
-  const timeline = useTimelineBooking(selectedRoom, selectedDate);
+  const timeline = useTimelineBooking(
+    selectedRoom,
+    selectedDate,
+    undefined,
+    undefined,
+    selectedEndDate,
+  );
+
+  const handleChangeDateRange = (startDate: string, endDate: string): void => {
+    setSelectedDate(startDate);
+    setSelectedEndDate(endDate);
+  };
 
   // Odświeżenie w tle (zdarzenia WS, własna rezerwacja): bez ekranu ładowania.
   const silentReload = useRef((): void => {
@@ -112,6 +125,7 @@ function DashboardIndex() {
     await createBooking({
       roomId: selectedRoom.id,
       date: selectedDate,
+      endDate: selectedEndDate,
       start: formatTime(timeline.selectedStart),
       end: formatTime(timeline.selectedStart + timeline.duration),
       title,
@@ -128,6 +142,7 @@ function DashboardIndex() {
         isOpen={isModalOpen}
         roomId={selectedRoom?.signature ?? null}
         date={selectedDate}
+        endDate={selectedEndDate}
         selectedStart={timeline.selectedStart}
         duration={timeline.duration}
         isOverlapping={timeline.isOverlapping}
@@ -168,7 +183,8 @@ function DashboardIndex() {
             selectedRoom={selectedRoom}
             activeFloor={activeFloor}
             selectedDate={selectedDate}
-            onChangeDate={setSelectedDate}
+            endDate={selectedEndDate}
+            onChangeDateRange={handleChangeDateRange}
             isExpanded={isTimelineExpanded}
             selectedStart={timeline.selectedStart}
             duration={timeline.duration}
@@ -194,6 +210,7 @@ function DashboardIndex() {
             <RoomDetailsTab
               room={selectedRoom}
               date={selectedDate}
+              endDate={selectedEndDate}
               activeFloor={activeFloor}
               selectedStart={timeline.selectedStart}
               duration={timeline.duration}

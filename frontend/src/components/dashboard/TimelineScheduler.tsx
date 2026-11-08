@@ -2,13 +2,14 @@ import { ChevronDown, ChevronUp, Minus, Plus } from "lucide-react";
 import type { RefObject } from "react";
 import {
   DAY_DURATION,
+  DAY_END,
   DAY_START,
   formatTime,
   parseTime,
 } from "@/hooks/useTimelineBooking";
 import type { DragStartEvent } from "@/hooks/useTimelineBooking";
 import { DatePicker } from "@/components/dashboard/DatePicker";
-import { formatDateLabel } from "@/lib/date";
+import { formatDateRangeLabel } from "@/lib/date";
 import type { DragMode, Room } from "@/types/dashboard";
 
 interface TimelineSchedulerProps {
@@ -16,6 +17,7 @@ interface TimelineSchedulerProps {
   selectedRoom: Room | null;
   activeFloor: number;
   selectedDate: string;
+  endDate: string;
   isExpanded: boolean;
   selectedStart: number;
   duration: number;
@@ -24,12 +26,15 @@ interface TimelineSchedulerProps {
   timelineRef: RefObject<HTMLDivElement | null>;
   onToggleExpanded: () => void;
   onSelectRoom: (room: Room) => void;
-  onChangeDate: (isoDate: string) => void;
+  onChangeDateRange: (startDate: string, endDate: string) => void;
   onChangeStart: (deltaMins: number) => void;
   onChangeDuration: (deltaMins: number) => void;
   onStartMove: (e: DragStartEvent) => void;
   onStartResize: (e: DragStartEvent) => void;
 }
+
+/** Co 4 godziny; koniec doby 23:59 dopisywany osobno przy prawej krawędzi. */
+const AXIS_HOURS = [0, 4, 8, 12, 16, 20];
 
 interface StepperProps {
   label: string;
@@ -97,7 +102,8 @@ export function TimelineScheduler({
   onChangeDuration,
   onStartMove,
   onStartResize,
-  onChangeDate,
+  endDate,
+  onChangeDateRange,
 }: TimelineSchedulerProps) {
   const visibleRooms: Room[] = isExpanded
     ? rooms
@@ -118,7 +124,7 @@ export function TimelineScheduler({
               Harmonogram piętra{" "}
               {activeFloor === 0 ? "0 (Parter)" : activeFloor}{" "}
               <span className="font-medium text-gray-400">
-                · {formatDateLabel(selectedDate)}
+                · {formatDateRangeLabel(selectedDate, endDate)}
               </span>
             </>
           ) : (
@@ -126,7 +132,7 @@ export function TimelineScheduler({
               Harmonogram Sali:{" "}
               <span className="text-[#0F5C4E]">{selectedRoom?.signature}</span>{" "}
               <span className="font-medium text-gray-400">
-                · {formatDateLabel(selectedDate)}
+                · {formatDateRangeLabel(selectedDate, endDate)}
               </span>
             </>
           )}
@@ -169,7 +175,7 @@ export function TimelineScheduler({
               <div
                 ref={isSelectedRow ? timelineRef : null}
                 onClick={() => onSelectRoom(room)}
-                className={`relative h-12 w-full cursor-pointer rounded-2xl border shadow-inner transition-colors select-none ${
+                className={`relative h-12 w-full cursor-pointer overflow-hidden rounded-2xl border shadow-inner transition-colors select-none ${
                   isSelectedRow
                     ? "border-[#0F5C4E]/30 bg-[#F7F8FA]"
                     : "border-gray-100 bg-gray-50 hover:bg-gray-100"
@@ -237,17 +243,29 @@ export function TimelineScheduler({
         })}
       </div>
 
-      <div className="mt-2 flex justify-between px-2 text-[11px] font-bold text-gray-400">
-        <span>08:00</span>
-        <span>10:00</span>
-        <span>12:00</span>
-        <span>14:00</span>
-        <span>16:00</span>
-        <span>18:00</span>
+      <div className="mt-2 pr-2">
+        <div className="relative h-4 text-[11px] font-bold whitespace-nowrap text-gray-400">
+          {AXIS_HOURS.map((hour) => (
+            <span
+              key={hour}
+              className={`absolute top-0 ${hour === DAY_START ? "" : "-translate-x-1/2"}`}
+              style={{
+                left: `${((hour * 60 - DAY_START) / DAY_DURATION) * 100}%`,
+              }}
+            >
+              {formatTime(hour * 60)}
+            </span>
+          ))}
+          <span className="absolute top-0 right-0">{formatTime(DAY_END)}</span>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-8">
-        <DatePicker value={selectedDate} onChange={onChangeDate} />
+        <DatePicker
+          value={selectedDate}
+          endValue={endDate}
+          onChange={onChangeDateRange}
+        />
         <Stepper
           label="Początek"
           value={formatTime(selectedStart)}

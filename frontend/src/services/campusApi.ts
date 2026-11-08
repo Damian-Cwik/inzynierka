@@ -67,7 +67,8 @@ function toBooking(reservation: {
     id: reservation.id,
     date: start.date,
     start: start.time,
-    end: end.time,
+    // Koniec o północy (00:00 następnego dnia) pokazujemy jako koniec doby 23:59.
+    end: end.date === start.date ? end.time : "23:59",
     title: reservation.title,
   };
 }

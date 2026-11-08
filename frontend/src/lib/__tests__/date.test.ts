@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { addDays, getMonthGrid, parseIsoDate, toIsoDate } from "../date";
+import {
+  addDays,
+  formatDateRangeLabel,
+  getMonthGrid,
+  listDatesInRange,
+  parseIsoDate,
+  toIsoDate,
+} from "../date";
 
 describe("date helpers", () => {
+  it("listDatesInRange zwraca wszystkie dni włącznie z końcem", () => {
+    expect(listDatesInRange("2026-10-30", "2026-11-02")).toEqual([
+      "2026-10-30",
+      "2026-10-31",
+      "2026-11-01",
+      "2026-11-02",
+    ]);
+    expect(listDatesInRange("2026-10-30", "2026-10-30")).toEqual(["2026-10-30"]);
+    expect(listDatesInRange("2026-10-31", "2026-10-30")).toEqual([]);
+  });
+
+  it("formatDateRangeLabel pokazuje jeden dzień lub zakres", () => {
+    expect(formatDateRangeLabel("2026-10-30", "2026-10-30")).not.toContain("–");
+    expect(formatDateRangeLabel("2026-10-30", "2026-11-02")).toContain("–");
+  });
+
   it("toIsoDate i parseIsoDate są wzajemnie odwracalne", () => {
     expect(toIsoDate(parseIsoDate("2026-10-18"))).toBe("2026-10-18");
   });

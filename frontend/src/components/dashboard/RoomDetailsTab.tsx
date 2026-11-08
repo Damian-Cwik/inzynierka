@@ -7,12 +7,13 @@ import {
 } from "lucide-react";
 import { formatTime } from "@/hooks/useTimelineBooking";
 import { floorLabel } from "@/lib/campus";
-import { formatDateLabel } from "@/lib/date";
+import { formatDateLabel, formatDateRangeLabel } from "@/lib/date";
 import type { Room, RoomStatus } from "@/types/dashboard";
 
 interface RoomDetailsTabProps {
   room: Room | null;
   date: string;
+  endDate: string;
   activeFloor: number;
   selectedStart: number;
   duration: number;
@@ -25,6 +26,7 @@ interface RoomDetailsTabProps {
 export function RoomDetailsTab({
   room,
   date,
+  endDate,
   activeFloor,
   selectedStart,
   duration,
@@ -80,7 +82,7 @@ export function RoomDetailsTab({
             Wybrany przedział
           </span>
           <span className="mt-0.5 text-xs font-bold text-[#0F5C4E]">
-            {formatDateLabel(date)}
+            {formatDateRangeLabel(date, endDate)}
           </span>
           <span className="font-mono text-xs text-gray-500">{range}</span>
         </div>

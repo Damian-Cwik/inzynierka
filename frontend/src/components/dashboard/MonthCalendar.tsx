@@ -11,7 +11,10 @@ import {
 } from "@/lib/date";
 
 interface MonthCalendarProps {
+  /** Początek zaznaczonego zakresu. */
   value: string;
+  /** Koniec zaznaczonego zakresu (włącznie). */
+  endValue: string;
   minDate: string;
   maxDate: string;
   onSelect: (isoDate: string) => void;
@@ -22,8 +25,11 @@ interface ViewMonth {
   month: number;
 }
 
+const BAND_CLASS = "absolute inset-y-0 bg-[#E6F0EE]";
+
 export function MonthCalendar({
   value,
+  endValue,
   minDate,
   maxDate,
   onSelect,
@@ -35,6 +41,7 @@ export function MonthCalendar({
 
   const today = getTodayIsoDate();
   const days = getMonthGrid(view.year, view.month);
+  const hasRange = value !== endValue;
 
   // Daty ISO porównują się poprawnie leksykograficznie.
   const canGoPrev = toIsoDate(new Date(view.year, view.month, 0)) >= minDate;
@@ -77,7 +84,8 @@ export function MonthCalendar({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      {/* Bez poziomych przerw: pasek zakresu musi tworzyć ciągłą wstęgę. */}
+      <div className="grid grid-cols-7 gap-y-1">
         {WEEKDAY_LABELS.map((label) => (
           <span
             key={label}
@@ -92,28 +100,52 @@ export function MonthCalendar({
             return <span key={day.isoDate} aria-hidden="true" />;
           }
 
-          const isSelected = day.isoDate === value;
+          const isStart = day.isoDate === value;
+          const isEnd = day.isoDate === endValue;
+          const isEndpoint = isStart || isEnd;
+          const isInRange = day.isoDate > value && day.isoDate < endValue;
           const isToday = day.isoDate === today;
           const isDisabled = day.isoDate < minDate || day.isoDate > maxDate;
 
+          // Wstęga w tle komórki: pełna dla dni środkowych, połowa dla krańców.
+          let bandPosition: string | null = null;
+          if (isInRange) bandPosition = "inset-x-0";
+          else if (isStart && hasRange) bandPosition = "left-1/2 right-0";
+          else if (isEnd && hasRange) bandPosition = "left-0 right-1/2";
+
+          let textClass: string;
+          if (isEndpoint) {
+            textClass =
+              "rounded-full bg-[#0F5C4E] text-white shadow-md shadow-[#0F5C4E]/20";
+          } else if (isInRange) {
+            textClass = "text-[#0F5C4E]";
+          } else if (isToday) {
+            textClass =
+              "rounded-full bg-[#F4F9F8] font-bold text-[#0F5C4E] hover:bg-[#E6F0EE]";
+          } else {
+            textClass =
+              "rounded-full text-gray-700 hover:bg-[#F4F9F8] disabled:hover:bg-transparent";
+          }
+
           return (
-            <button
-              key={day.isoDate}
-              type="button"
-              disabled={isDisabled}
-              aria-label={formatDateLong(day.isoDate)}
-              aria-pressed={isSelected}
-              onClick={() => onSelect(day.isoDate)}
-              className={`flex aspect-square items-center justify-center rounded-full text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:text-gray-300 ${
-                isSelected
-                  ? "bg-[#0F5C4E] text-white shadow-md shadow-[#0F5C4E]/20"
-                  : isToday
-                    ? "bg-[#E6F0EE] font-bold text-[#0F5C4E] hover:bg-[#D0E3DF]"
-                    : "text-gray-700 hover:bg-[#F4F9F8] disabled:hover:bg-transparent"
-              }`}
-            >
-              {day.day}
-            </button>
+            <div key={day.isoDate} className="relative aspect-square">
+              {bandPosition && (
+                <span
+                  aria-hidden="true"
+                  className={`${BAND_CLASS} ${bandPosition}`}
+                />
+              )}
+              <button
+                type="button"
+                disabled={isDisabled}
+                aria-label={formatDateLong(day.isoDate)}
+                aria-pressed={isEndpoint}
+                onClick={() => onSelect(day.isoDate)}
+                className={`relative flex h-full w-full items-center justify-center text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:text-gray-300 ${textClass}`}
+              >
+                {day.day}
+              </button>
+            </div>
           );
         })}
       </div>

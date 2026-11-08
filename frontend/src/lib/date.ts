@@ -51,6 +51,25 @@ export const addDays = (isoDate: string, days: number): string => {
   return toIsoDate(date);
 };
 
+/** Wszystkie daty od `from` do `to` włącznie (pusta tablica, gdy to < from). */
+export const listDatesInRange = (from: string, to: string): string[] => {
+  const dates: string[] = [];
+  for (let current = from; current <= to; current = addDays(current, 1)) {
+    dates.push(current);
+  }
+  return dates;
+};
+
+export const formatDateRangeLabel = (from: string, to: string): string =>
+  from === to
+    ? formatDateLabel(from)
+    : `${formatDateLabel(from)} – ${formatDateLabel(to)}`;
+
+export const formatDateRangeLong = (from: string, to: string): string =>
+  from === to
+    ? formatDateLong(from)
+    : `${formatDateLong(from)} – ${formatDateLong(to)}`;
+
 export const formatDateLabel = (isoDate: string): string => {
   const today = getTodayIsoDate();
   if (isoDate === today) return "Dzisiaj";

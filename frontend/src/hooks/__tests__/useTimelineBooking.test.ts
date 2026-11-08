@@ -62,6 +62,14 @@ describe("parseTime / formatTime", () => {
   it("jest odwracalne", () => {
     expect(formatTime(parseTime("13:45"))).toBe("13:45");
   });
+
+  it("obsługuje pełną dobę: 00:00 na starcie, 23:59 jako koniec dnia", () => {
+    expect(DAY_START).toBe(0);
+    expect(formatTime(DAY_START)).toBe("00:00");
+    expect(parseTime("23:59")).toBe(DAY_END);
+    expect(formatTime(DAY_END)).toBe("23:59");
+    expect(parseTime("22:00")).toBe(22 * 60);
+  });
 });
 
 describe("hasOverlap", () => {
@@ -125,8 +133,8 @@ describe("clampStart / clampDuration", () => {
 
   it("ogranicza czas trwania", () => {
     expect(clampDuration(5, DAY_START)).toBe(15);
-    expect(clampDuration(999, DAY_START)).toBe(240);
-    expect(clampDuration(120, parseTime("17:00"))).toBe(60);
+    expect(clampDuration(9999, DAY_START)).toBe(DAY_END - DAY_START);
+    expect(clampDuration(120, parseTime("23:00"))).toBe(60);
   });
 });
 
@@ -149,6 +157,21 @@ describe("useTimelineBooking", () => {
   it("wykrywa kolizję z istniejącą rezerwacją", () => {
     const { result } = renderHook(() => useTimelineBooking(labRoom, TODAY, 14 * 60));
     expect(result.current.isOverlapping).toBe(true);
+  });
+
+  it("wykrywa kolizję w dowolnym dniu wybranego zakresu", () => {
+    const { result } = renderHook(() =>
+      useTimelineBooking(labRoom, TODAY, 14 * 60, 45, TOMORROW),
+    );
+    // Rezerwacja jest dziś, zakres obejmuje też jutro - kolizja dzisiaj.
+    expect(result.current.isOverlapping).toBe(true);
+  });
+
+  it("nie zgłasza kolizji, gdy zakres nie obejmuje dnia z rezerwacją", () => {
+    const { result } = renderHook(() =>
+      useTimelineBooking(labRoom, TOMORROW, 14 * 60, 45, "2026-10-23"),
+    );
+    expect(result.current.isOverlapping).toBe(false);
   });
 
   it("zwraca brak kolizji, gdy nie wybrano sali", () => {
@@ -180,8 +203,9 @@ describe("getDefaultStart / isPastSlot", () => {
   it("zaokrągla w górę do kwadransa i mieści się w dniu", () => {
     expect(getDefaultStart({ minutes: 12 * 60 + 7 })).toBe(12 * 60 + 15);
     expect(getDefaultStart({ minutes: 12 * 60 + 15 })).toBe(12 * 60 + 30);
-    expect(getDefaultStart({ minutes: 6 * 60 })).toBe(DAY_START);
-    expect(getDefaultStart({ minutes: 21 * 60 }, 45)).toBe(DAY_END - 45);
+    expect(getDefaultStart({ minutes: 0 })).toBe(15);
+    expect(getDefaultStart({ minutes: 21 * 60 }, 45)).toBe(21 * 60 + 15);
+    expect(getDefaultStart({ minutes: 23 * 60 + 50 }, 45)).toBe(DAY_END - 45);
   });
 
   it("rozpoznaje miniony slot", () => {

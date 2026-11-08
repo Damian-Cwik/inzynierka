@@ -12,14 +12,15 @@ import type {
 const createResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
-    id: z.string(),
-    booking: z.object({
-      id: z.string(),
-      date: z.string(),
-      start: z.string(),
-      end: z.string(),
-      title: z.string(),
-    }),
+    bookings: z.array(
+      z.object({
+        id: z.string(),
+        date: z.string(),
+        start: z.string(),
+        end: z.string(),
+        title: z.string(),
+      }),
+    ),
   }),
 });
 

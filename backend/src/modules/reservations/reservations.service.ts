@@ -11,6 +11,87 @@ export interface ReservationRow {
   title: string;
 }
 
+export interface ReservationSlot {
+  startTime: string;
+  endTime: string;
+}
+
+export interface CreateReservationsInput {
+  userId: string;
+  roomId: string;
+  slots: ReservationSlot[];
+  title: string;
+}
+
+export type CreateReservationsResult =
+  | ReservationRow[]
+  | "ROOM_NOT_FOUND"
+  | "ROOM_NOT_BOOKABLE"
+  | "SLOT_TAKEN";
+
+/**
+ * Tworzy rezerwacje (jeden przedział na każdy dzień zakresu) w jednej,
+ * synchronicznej transakcji (BEGIN IMMEDIATE). Wszystko albo nic: jeśli
+ * którykolwiek przedział koliduje, nie zapisujemy żadnego.
+ *
+ * Uwaga: w callbacku NIE wolno używać `await` - better-sqlite3 jest
+ * synchroniczny i rzuci błędem. Hashowanie, I/O itp. robimy przed transakcją.
+ */
+export function createReservations(
+  database: AppDatabase,
+  input: CreateReservationsInput,
+): CreateReservationsResult {
+  return database.transaction(
+    (tx): CreateReservationsResult => {
+      const room = tx
+        .select({ id: rooms.id, isPlaceholder: rooms.isPlaceholder })
+        .from(rooms)
+        .where(eq(rooms.id, input.roomId))
+        .get();
+      if (!room) return "ROOM_NOT_FOUND";
+      if (room.isPlaceholder) return "ROOM_NOT_BOOKABLE";
+
+      // Nakładanie: existing.start < new.end AND existing.end > new.start
+      for (const slot of input.slots) {
+        const conflict = tx
+          .select({ id: reservations.id })
+          .from(reservations)
+          .where(
+            and(
+              eq(reservations.roomId, input.roomId),
+              lt(reservations.startTime, slot.endTime),
+              gt(reservations.endTime, slot.startTime),
+            ),
+          )
+          .limit(1)
+          .get();
+        if (conflict) return "SLOT_TAKEN";
+      }
+
+      return input.slots.map((slot) =>
+        tx
+          .insert(reservations)
+          .values({
+            userId: input.userId,
+            roomId: input.roomId,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            title: input.title,
+          })
+          .returning({
+            id: reservations.id,
+            roomId: reservations.roomId,
+            startTime: reservations.startTime,
+            endTime: reservations.endTime,
+            title: reservations.title,
+          })
+          .get(),
+      );
+    },
+    { behavior: "immediate" },
+  );
+}
+
 export interface CreateReservationInput {
   userId: string;
   roomId: string;
@@ -25,61 +106,19 @@ export type CreateReservationResult =
   | "ROOM_NOT_BOOKABLE"
   | "SLOT_TAKEN";
 
-/**
- * Tworzy rezerwację w jednej, synchronicznej transakcji (BEGIN IMMEDIATE).
- *
- * Uwaga: w callbacku NIE wolno używać `await` - better-sqlite3 jest
- * synchroniczny i rzuci błędem. Hashowanie, I/O itp. robimy przed transakcją.
- */
+/** Pojedyncza rezerwacja (wariant dla jednego przedziału). */
 export function createReservation(
   database: AppDatabase,
   input: CreateReservationInput,
 ): CreateReservationResult {
-  return database.transaction(
-    (tx): CreateReservationResult => {
-      const room = tx
-        .select({ id: rooms.id, isPlaceholder: rooms.isPlaceholder })
-        .from(rooms)
-        .where(eq(rooms.id, input.roomId))
-        .get();
-      if (!room) return "ROOM_NOT_FOUND";
-      if (room.isPlaceholder) return "ROOM_NOT_BOOKABLE";
-
-      // Nakładanie: existing.start < new.end AND existing.end > new.start
-      const conflict = tx
-        .select({ id: reservations.id })
-        .from(reservations)
-        .where(
-          and(
-            eq(reservations.roomId, input.roomId),
-            lt(reservations.startTime, input.endTime),
-            gt(reservations.endTime, input.startTime),
-          ),
-        )
-        .limit(1)
-        .get();
-      if (conflict) return "SLOT_TAKEN";
-
-      return tx
-        .insert(reservations)
-        .values({
-          userId: input.userId,
-          roomId: input.roomId,
-          startTime: input.startTime,
-          endTime: input.endTime,
-          title: input.title,
-        })
-        .returning({
-          id: reservations.id,
-          roomId: reservations.roomId,
-          startTime: reservations.startTime,
-          endTime: reservations.endTime,
-          title: reservations.title,
-        })
-        .get();
-    },
-    { behavior: "immediate" },
-  );
+  const result = createReservations(database, {
+    userId: input.userId,
+    roomId: input.roomId,
+    slots: [{ startTime: input.startTime, endTime: input.endTime }],
+    title: input.title,
+  });
+  if (!Array.isArray(result)) return result;
+  return result[0] as ReservationRow;
 }
 
 export interface MyReservationRow extends ReservationRow {

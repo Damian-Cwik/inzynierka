@@ -8,12 +8,14 @@ import {
   X,
 } from "lucide-react";
 import { formatTime } from "@/hooks/useTimelineBooking";
-import { formatDateLabel } from "@/lib/date";
+import { formatDateRangeLabel, listDatesInRange } from "@/lib/date";
 
 interface BookingModalProps {
   isOpen: boolean;
   roomId: string | null;
   date: string;
+  /** Data końcowa zakresu (włącznie); domyślnie = date. */
+  endDate?: string;
   selectedStart: number;
   duration: number;
   isOverlapping: boolean;
@@ -76,6 +78,7 @@ export function BookingModal({
   isOpen,
   roomId,
   date,
+  endDate = date,
   selectedStart,
   duration,
   isOverlapping,
@@ -176,7 +179,9 @@ export function BookingModal({
                     {roomId}
                   </h4>
                   <p className="mt-1 text-xs font-medium text-gray-500">
-                    {formatDateLabel(date)}, {range}
+                    {formatDateRangeLabel(date, endDate)}, {range}
+                    {endDate !== date &&
+                      ` · ${listDatesInRange(date, endDate).length} dni`}
                   </p>
                 </div>
               </div>
