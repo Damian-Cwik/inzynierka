@@ -8,6 +8,7 @@ import {
   formatTime,
   getDefaultStart,
   getRoomStatus,
+  getSlotStatus,
   hasOverlap,
   isPastSlot,
   parseTime,
@@ -122,6 +123,24 @@ describe("getRoomStatus", () => {
         NOW,
       ),
     ).toBe("free");
+  });
+});
+
+describe("getSlotStatus", () => {
+  it("busy, gdy w tej chwili trwa rezerwacja (niezależnie od wybranego przedziału)", () => {
+    // NOW = 15:00, rezerwacja 14:15-17:00
+    expect(getSlotStatus(labBookings, [TOMORROW], parseTime("09:00"), 45, NOW)).toBe("busy");
+  });
+
+  it("reserved, gdy wybrany przedział koliduje, a sala nie jest teraz zajęta", () => {
+    const later = { date: TODAY, minutes: 10 * 60 };
+    expect(getSlotStatus(labBookings, [TODAY], parseTime("14:00"), 45, later)).toBe("reserved");
+  });
+
+  it("free, gdy przedział jest wolny i sala nie jest teraz zajęta", () => {
+    const later = { date: TODAY, minutes: 10 * 60 };
+    expect(getSlotStatus(labBookings, [TODAY], parseTime("09:00"), 45, later)).toBe("free");
+    expect(getSlotStatus(labBookings, [TOMORROW], parseTime("14:30"), 45, later)).toBe("free");
   });
 });
 

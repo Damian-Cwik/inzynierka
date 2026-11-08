@@ -73,6 +73,31 @@ export const getRoomStatus = (
   return status;
 };
 
+/**
+ * Status sali:
+ * - busy: w TEJ CHWILI (czas kampusu) trwa rezerwacja,
+ * - reserved: wybrany na osi czasu przedział (zakres dat + godziny) koliduje z rezerwacją,
+ * - free: wybrany przedział jest wolny, a sala nie jest teraz zajęta.
+ */
+export const getSlotStatus = (
+  bookings: Booking[],
+  dates: string[],
+  start: number,
+  duration: number,
+  now: Pick<WallTime, "date" | "minutes"> = campusNow(),
+): RoomStatus => {
+  const isBusyNow = bookings.some(
+    (b) =>
+      b.date === now.date &&
+      now.minutes >= parseTime(b.start) &&
+      now.minutes < parseTime(b.end),
+  );
+  if (isBusyNow) return "busy";
+  return dates.some((date) => hasOverlap(bookings, date, start, duration))
+    ? "reserved"
+    : "free";
+};
+
 /** Najbliższy przyszły kwadrans, w granicach dnia rezerwacji. */
 export const getDefaultStart = (
   now: Pick<WallTime, "minutes"> = campusNow(),
@@ -235,13 +260,14 @@ export function useTimelineBooking(
         hasOverlap(selectedRoom.bookings, date, selectedStart, duration),
       )
     : false;
+  const rangeDates = listDatesInRange(selectedDate, endDate);
+  const getStatusFor = (room: Room): RoomStatus =>
+    getSlotStatus(room.bookings, rangeDates, selectedStart, duration, now);
   const roomStatus: RoomStatus = selectedRoom
-    ? getRoomStatus(selectedRoom.bookings, now)
+    ? getStatusFor(selectedRoom)
     : "free";
   const isPast = isPastSlot(selectedDate, selectedStart, now);
 
-  const getStatusFor = (room: Room): RoomStatus =>
-    getRoomStatus(room.bookings, now);
 
   return {
     selectedStart,
