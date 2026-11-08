@@ -105,6 +105,7 @@ export interface UpdateBookingPayload {
   date: string;
   start: string;
   end: string;
+  title?: string;
 }
 
 export interface CreateSeriesPayload {

@@ -23,6 +23,10 @@ const NOT_FOUND = {
   success: false,
   error: "Nie znaleziono użytkownika",
 } as const;
+const LAST_ADMIN = {
+  success: false,
+  error: "Nie można usunąć ani zdegradować ostatniego administratora",
+} as const;
 const EMAIL_TAKEN = {
   success: false,
   error: "Użytkownik z takim adresem e-mail już istnieje",
@@ -53,6 +57,7 @@ users.patch("/me", zValidator("json", userSelfUpdateSchema), async (c) => {
   if (error) return serverError(c, error);
   if (result === "NOT_FOUND") return c.json(NOT_FOUND, 404);
   if (result === "EMAIL_TAKEN") return c.json(EMAIL_TAKEN, 409);
+  if (result === "LAST_ADMIN") return c.json(LAST_ADMIN, 409);
 
   return c.json({ success: true, data: { user: result } });
 });
@@ -108,6 +113,7 @@ users.patch(
     if (error) return serverError(c, error);
     if (result === "NOT_FOUND") return c.json(NOT_FOUND, 404);
     if (result === "EMAIL_TAKEN") return c.json(EMAIL_TAKEN, 409);
+    if (result === "LAST_ADMIN") return c.json(LAST_ADMIN, 409);
 
     return c.json({ success: true, data: { user: result } });
   },
@@ -126,6 +132,7 @@ users.delete("/:id", adminOnly, async (c) => {
   const { data: deleted, error } = await tryCatch(deleteUser(id));
 
   if (error) return serverError(c, error);
+  if (deleted === "LAST_ADMIN") return c.json(LAST_ADMIN, 409);
   if (!deleted) return c.json(NOT_FOUND, 404);
 
   return c.json({ success: true, data: null });

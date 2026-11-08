@@ -15,6 +15,10 @@ export interface UserDto {
   createdAt: string;
 }
 
+export interface UserListItem extends UserDto {
+  reservationsCount: number;
+}
+
 const hasAnyField = (data: object) => Object.keys(data).length > 0;
 const atLeastOne = "Podaj przynajmniej jedno pole do zmiany";
 
@@ -46,6 +50,7 @@ export const userListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
   role: appRoleSchema.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
 });
 
 export type UserCreateInput = z.infer<typeof userCreateSchema>;

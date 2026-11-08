@@ -9,6 +9,10 @@ export const userDtoSchema = z.object({
   createdAt: z.string(),
 });
 
+export const userListItemSchema = userDtoSchema.extend({
+  reservationsCount: z.number().int(),
+});
+
 export const userResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({ user: userDtoSchema }),
@@ -17,7 +21,7 @@ export const userResponseSchema = z.object({
 export const userListResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
-    users: z.array(userDtoSchema),
+    users: z.array(userListItemSchema),
     total: z.number().int(),
     limit: z.number().int(),
     offset: z.number().int(),
@@ -78,8 +82,10 @@ export const listUsersParamsSchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
   offset: z.number().int().min(0).optional(),
   role: userRoleSchema.optional(),
+  q: z.string().trim().min(1).max(100).optional(),
 });
 
+export type UserListItem = z.infer<typeof userListItemSchema>;
 export type UserDto = z.infer<typeof userDtoSchema>;
 export type UserListData = z.infer<typeof userListResponseSchema>["data"];
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;

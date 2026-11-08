@@ -1,13 +1,14 @@
 import { hash } from "@node-rs/argon2";
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { and, asc, count, eq, like, ne, or, sql } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { db } from "../../db/index.js";
-import { roles, users } from "../../db/schema.js";
+import { APP_ROLES, roles, users } from "../../db/schema.js";
 import type { AppRole } from "../../db/schema.js";
 import type {
   UserAdminUpdateInput,
   UserCreateInput,
   UserDto,
+  UserListItem,
   UserListQuery,
 } from "./users.schema.js";
 
@@ -44,11 +45,25 @@ export async function getUserById(id: string): Promise<UserDto | null> {
   return user ?? null;
 }
 
-export async function listUsers({ role, limit, offset }: UserListQuery) {
-  const filter = role ? eq(roles.name, role) : undefined;
+export async function listUsers({ role, q, limit, offset }: UserListQuery) {
+  const pattern = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : undefined;
+  const filter = and(
+    role ? eq(roles.name, role) : undefined,
+    pattern
+      ? or(
+          sql`${users.name} like ${pattern} escape '\\'`,
+          sql`${users.email} like ${pattern} escape '\\'`,
+        )
+      : undefined,
+  );
 
-  const rows = await db
-    .select(userColumns)
+  const rows: UserListItem[] = await db
+    .select({
+      ...userColumns,
+      reservationsCount: sql<number>`(select count(*) from reservations where reservations.user_id = ${users.id})`.mapWith(
+        Number,
+      ),
+    })
     .from(users)
     .innerJoin(roles, eq(users.roleId, roles.id))
     .where(filter)
@@ -63,6 +78,16 @@ export async function listUsers({ role, limit, offset }: UserListQuery) {
     .where(filter);
 
   return { users: rows, total: totalRow?.total ?? 0, limit, offset };
+}
+
+/** Czy użytkownik jest jedynym adminem w systemie. */
+async function isLastAdmin(id: string): Promise<boolean> {
+  const admins = await db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(roles, eq(users.roleId, roles.id))
+    .where(eq(roles.name, APP_ROLES.ADMIN));
+  return admins.length === 1 && admins[0]?.id === id;
 }
 
 // null = e-mail zajęty
@@ -93,7 +118,11 @@ export async function createUser(
 export async function updateUser(
   id: string,
   input: UserAdminUpdateInput,
-): Promise<UserDto | "NOT_FOUND" | "EMAIL_TAKEN"> {
+): Promise<UserDto | "NOT_FOUND" | "EMAIL_TAKEN" | "LAST_ADMIN"> {
+  if (input.role === APP_ROLES.USER && (await isLastAdmin(id))) {
+    return "LAST_ADMIN";
+  }
+
   if (input.email) {
     const [taken] = await db
       .select({ id: users.id })
@@ -119,7 +148,11 @@ export async function updateUser(
   return (await getUserById(id)) ?? "NOT_FOUND";
 }
 
-export async function deleteUser(id: string): Promise<boolean> {
+export async function deleteUser(
+  id: string,
+): Promise<boolean | "LAST_ADMIN"> {
+  if (await isLastAdmin(id)) return "LAST_ADMIN";
+
   const deleted = await db
     .delete(users)
     .where(eq(users.id, id))

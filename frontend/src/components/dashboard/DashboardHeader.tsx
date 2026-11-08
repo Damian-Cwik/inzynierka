@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Bookmark,
   Layers,
   LogOut,
   Menu,
   Settings,
+  ShieldCheck,
   User,
   X,
 } from "lucide-react";
@@ -187,6 +188,16 @@ function UserMenu() {
           </div>
 
           <div className="mt-2 flex flex-col gap-1">
+            {user?.role === "ADMIN" && (
+              <Link
+                to="/admin"
+                onClick={() => setIsOpen(false)}
+                className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Panel admina
+              </Link>
+            )}
             <button
               type="button"
               className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
@@ -313,6 +324,16 @@ function MobileMenu({
           </div>
 
           <div className="flex flex-col gap-2">
+            {user?.role === "ADMIN" && (
+              <Link
+                to="/admin"
+                onClick={onClose}
+                className="flex w-full items-center gap-3 rounded-2xl bg-[#F7F8FA] px-4 py-3.5 text-sm font-bold text-gray-700 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Panel admina
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => {
