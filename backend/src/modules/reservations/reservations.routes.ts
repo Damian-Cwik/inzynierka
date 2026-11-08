@@ -11,6 +11,7 @@ import {
   createReservations,
   deleteReservation,
   listMyReservations,
+  updateReservation,
 } from "./reservations.service.js";
 import {
   END_OF_DAY_LABEL,
@@ -128,6 +129,100 @@ reservations.post("/", zValidator("json", createSchema), (c) => {
   }
 });
 
+const seriesSchema = z.object({
+  roomId: z.string().min(1),
+  title: z.string().trim().min(1).max(100),
+  slots: z
+    .array(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        start: z.string().regex(/^\d{2}:\d{2}$/),
+        end: z.string().regex(/^\d{2}:\d{2}$/),
+      }),
+    )
+    .min(1)
+    .max(MAX_RANGE_DAYS),
+});
+
+/** Seria terminów w jednej sali (każdy dzień może mieć inne godziny), atomowo. */
+reservations.post("/series", zValidator("json", seriesSchema), (c) => {
+  const input = c.req.valid("json");
+  const { sub: userId } = c.get("jwtPayload");
+
+  const resolved: { startTime: string; endTime: string }[] = [];
+  for (const slot of input.slots) {
+    const time = resolveReservationTime(slot);
+    if (!time.ok) {
+      return c.json(
+        { success: false, error: `${slot.date}: ${time.reason}` },
+        422,
+      );
+    }
+    resolved.push({ startTime: time.startTime, endTime: time.endTime });
+  }
+
+  // Terminy serii nie mogą nakładać się na siebie.
+  for (let i = 0; i < resolved.length; i++) {
+    for (let j = i + 1; j < resolved.length; j++) {
+      const a = resolved[i];
+      const b = resolved[j];
+      if (a && b && a.startTime < b.endTime && a.endTime > b.startTime) {
+        return c.json(
+          { success: false, error: "Terminy w serii nakładają się na siebie" },
+          422,
+        );
+      }
+    }
+  }
+
+  try {
+    const result = createReservations(db, {
+      userId,
+      roomId: input.roomId,
+      slots: resolved,
+      title: input.title,
+    });
+
+    if (result === "ROOM_NOT_FOUND") {
+      return c.json({ success: false, error: "Nie znaleziono sali" }, 404);
+    }
+    if (result === "ROOM_NOT_BOOKABLE") {
+      return c.json(
+        { success: false, error: "Tej sali nie można jeszcze rezerwować" },
+        403,
+      );
+    }
+    if (result === "SLOT_TAKEN") {
+      return c.json(
+        {
+          success: false,
+          error: "Co najmniej jeden termin w serii jest już zajęty",
+        },
+        409,
+      );
+    }
+
+    broadcastRoomsInvalidate();
+    return c.json(
+      {
+        success: true,
+        data: {
+          bookings: result.map((row, index) => ({
+            id: row.id,
+            date: input.slots[index]?.date ?? "",
+            start: input.slots[index]?.start ?? "",
+            end: input.slots[index]?.end ?? "",
+            title: row.title,
+          })),
+        },
+      },
+      201,
+    );
+  } catch (error) {
+    return serverError(c, error);
+  }
+});
+
 reservations.get("/mine", (c) => {
   const { sub: userId } = c.get("jwtPayload");
 
@@ -150,6 +245,81 @@ reservations.get("/mine", (c) => {
       };
     });
     return c.json({ success: true, data: { reservations: data } });
+  } catch (error) {
+    return serverError(c, error);
+  }
+});
+
+const updateSchema = z.object({
+  roomId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  start: z.string().regex(/^\d{2}:\d{2}$/),
+  end: z.string().regex(/^\d{2}:\d{2}$/),
+  title: z.string().trim().min(1).max(100).optional(),
+});
+
+reservations.patch("/:id", zValidator("json", updateSchema), (c) => {
+  const input = c.req.valid("json");
+  const { sub: userId, role } = c.get("jwtPayload");
+
+  const time = resolveReservationTime({
+    date: input.date,
+    start: input.start,
+    end: input.end,
+  });
+  if (!time.ok) {
+    return c.json({ success: false, error: time.reason }, 422);
+  }
+
+  try {
+    const result = updateReservation(
+      db,
+      c.req.param("id"),
+      {
+        roomId: input.roomId,
+        startTime: time.startTime,
+        endTime: time.endTime,
+        title: input.title,
+      },
+      { userId, role },
+    );
+
+    if (result === "NOT_FOUND") {
+      return c.json({ success: false, error: "Nie znaleziono rezerwacji" }, 404);
+    }
+    if (result === "FORBIDDEN") {
+      return c.json({ success: false, error: "Brak uprawnień" }, 403);
+    }
+    if (result === "ROOM_NOT_FOUND") {
+      return c.json({ success: false, error: "Nie znaleziono sali" }, 404);
+    }
+    if (result === "ROOM_NOT_BOOKABLE") {
+      return c.json(
+        { success: false, error: "Tej sali nie można jeszcze rezerwować" },
+        403,
+      );
+    }
+    if (result === "SLOT_TAKEN") {
+      return c.json(
+        { success: false, error: "Ten termin jest już zajęty" },
+        409,
+      );
+    }
+
+    broadcastRoomsInvalidate();
+    return c.json({
+      success: true,
+      data: {
+        booking: {
+          id: result.id,
+          roomId: result.roomId,
+          date: input.date,
+          start: input.start,
+          end: input.end,
+          title: result.title,
+        },
+      },
+    });
   } catch (error) {
     return serverError(c, error);
   }

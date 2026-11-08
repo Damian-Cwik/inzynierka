@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { trimTrailingSlash } from "hono/trailing-slash";
+import { assistant } from "./modules/assistant/assistant.routes.js";
 import { auth } from "./modules/auth/auth.routes.js";
 import { setupWebSocket } from "./modules/realtime/ws.routes.js";
 import { reservations } from "./modules/reservations/reservations.routes.js";
@@ -33,6 +34,7 @@ app.route("/auth", auth);
 app.route("/users", users);
 app.route("/rooms", rooms);
 app.route("/reservations", reservations);
+app.route("/assistant", assistant);
 const injectWebSocket = setupWebSocket(app);
 
 const server = serve(

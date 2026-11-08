@@ -6,7 +6,9 @@ import type {
   AiQueryResponse,
   CreateBookingPayload,
   CreateBookingResponse,
+  CreateSeriesPayload,
   MyReservation,
+  UpdateBookingPayload,
 } from "@/types/dashboard";
 
 const createResponseSchema = z.object({
@@ -74,9 +76,76 @@ export async function cancelReservation(id: string): Promise<void> {
   }
 }
 
+const timeString = z.string().regex(/^\d{2}:\d{2}$/);
+const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+const actionCardSchema = z.object({
+  kind: z.enum(["create", "modify", "create_series"]),
+  roomId: z.string(),
+  roomSignature: z.string(),
+  roomName: z.string(),
+  roomType: z.string(),
+  buildingCode: z.enum(["C", "D"]),
+  floor: z.number(),
+  date: dateString,
+  start: timeString,
+  end: timeString,
+  reason: z.string(),
+  reservationId: z.string().optional(),
+  title: z.string().optional(),
+  slots: z
+    .array(z.object({ date: dateString, start: timeString, end: timeString }))
+    .optional(),
+  previous: z
+    .object({
+      roomSignature: z.string(),
+      roomName: z.string(),
+      date: dateString,
+      start: timeString,
+      end: timeString,
+    })
+    .optional(),
+});
+
+const aiResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    text: z.string(),
+    actionCards: z.array(actionCardSchema),
+  }),
+});
+
 export async function sendAiQuery(
-  _payload: AiQueryPayload,
+  payload: AiQueryPayload,
 ): Promise<AiQueryResponse> {
-  // TODO: [API ENDPOINT] POST /api/v1/assistant/query - asystent AI nie jest jeszcze podłączony
-  throw new Error("Asystent AI nie jest jeszcze podłączony.");
+  try {
+    const response = await api.post<unknown>("/assistant/query", payload);
+    return aiResponseSchema.parse(response.data).data;
+  } catch (error: unknown) {
+    throw new Error(getApiErrorMessage(error));
+  }
+}
+
+/** Zmiana sali/terminu istniejącej rezerwacji (atomowo, z kontrolą kolizji). */
+export async function updateBooking(
+  id: string,
+  payload: UpdateBookingPayload,
+): Promise<void> {
+  try {
+    await api.patch(`/reservations/${id}`, payload);
+  } catch (error: unknown) {
+    throw new Error(getApiErrorMessage(error));
+  }
+}
+
+/** Seria terminów w jednej sali (różne godziny w różne dni), zapisywana atomowo. */
+export async function createBookingSeries(
+  payload: CreateSeriesPayload,
+): Promise<CreateBookingResponse> {
+  try {
+    const response = await api.post<unknown>("/reservations/series", payload);
+    return createResponseSchema.parse(response.data).data;
+  } catch (error: unknown) {
+    throw new Error(getApiErrorMessage(error));
+  }
 }

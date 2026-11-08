@@ -1,17 +1,23 @@
 import { useRef, useState } from "react";
 import type { SubmitEvent } from "react";
-import { MapPin, Send } from "lucide-react";
-import { sendAiQuery } from "@/services/bookingApi";
+import { Send } from "lucide-react";
+import { AiActionCard } from "@/components/dashboard/AiActionCard";
+import { createBookingSeries, sendAiQuery, updateBooking } from "@/services/bookingApi";
 import { formatTime } from "@/hooks/useTimelineBooking";
-import type { ChatMessage, Room } from "@/types/dashboard";
+import type { ActionCard, ChatMessage, Room } from "@/types/dashboard";
 
 interface AiAssistantTabProps {
   selectedRoom: Room | null;
   date: string;
   selectedStart: number;
   duration: number;
-  onConfirm: () => void;
+  /** Nowa rezerwacja z propozycji: ustawia salę/termin i otwiera potwierdzenie. */
+  onApplyCreate: (card: ActionCard) => void;
+  /** Po zatwierdzonej zmianie rezerwacji - odświeżenie danych. */
+  onChanged: () => void;
 }
+
+const HISTORY_LIMIT = 6;
 
 const GREETING: ChatMessage = {
   id: "msg-0",
@@ -24,12 +30,15 @@ export function AiAssistantTab({
   date,
   selectedStart,
   duration,
-  onConfirm,
+  onApplyCreate,
+  onChanged,
 }: AiAssistantTabProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [chatInput, setChatInput] = useState<string>("");
   const [isSending, setIsSending] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [busyCardKey, setBusyCardKey] = useState<string | null>(null);
+  const [appliedKeys, setAppliedKeys] = useState<string[]>([]);
   const idCounter = useRef<number>(1);
 
   const nextId = (): string => {
@@ -44,6 +53,11 @@ export function AiAssistantTab({
     e.preventDefault();
     const query = chatInput.trim();
     if (!query || isSending) return;
+
+    const history = messages
+      .filter((m) => m.id !== GREETING.id)
+      .slice(-HISTORY_LIMIT)
+      .map((m) => ({ sender: m.sender, text: m.text }));
 
     setMessages((prev) => [
       ...prev,
@@ -60,6 +74,7 @@ export function AiAssistantTab({
         date,
         start: formatTime(selectedStart),
         end: formatTime(selectedStart + duration),
+        history,
       });
       setMessages((prev) => [
         ...prev,
@@ -67,7 +82,7 @@ export function AiAssistantTab({
           id: nextId(),
           sender: "ai",
           text: response.text,
-          actionCard: response.actionCard,
+          actionCards: response.actionCards,
         },
       ]);
     } catch (err: unknown) {
@@ -78,6 +93,48 @@ export function AiAssistantTab({
       );
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const cardKey = (msgId: string, index: number): string => `${msgId}:${index}`;
+
+  const handleModify = async (key: string, card: ActionCard): Promise<void> => {
+    const isSeries = card.kind === "create_series";
+    if (isSeries ? !card.slots?.length : !card.reservationId) return;
+    setBusyCardKey(key);
+    setError(null);
+    try {
+      let doneText: string;
+      if (isSeries && card.slots) {
+        await createBookingSeries({
+          roomId: card.roomId,
+          title: card.title ?? "Rezerwacja",
+          slots: card.slots,
+        });
+        doneText = `Zarezerwowano ${card.slots.length} terminów w sali ${card.roomSignature}.`;
+      } else if (card.reservationId) {
+        await updateBooking(card.reservationId, {
+          roomId: card.roomId,
+          date: card.date,
+          start: card.start,
+          end: card.end,
+        });
+        doneText = `Zmieniono rezerwację: ${card.roomSignature}, ${card.date}, ${card.start}-${card.end}.`;
+      } else {
+        return;
+      }
+      setAppliedKeys((prev) => [...prev, key]);
+      setMessages((prev) => [
+        ...prev,
+        { id: nextId(), sender: "ai", text: doneText },
+      ]);
+      onChanged();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Nie udało się zapisać zmian.",
+      );
+    } finally {
+      setBusyCardKey(null);
     }
   };
 
@@ -99,30 +156,19 @@ export function AiAssistantTab({
               {msg.text}
             </div>
 
-            {msg.actionCard && (
-              <div className="mt-4 w-full rounded-3xl border border-gray-100 bg-white p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-                <div className="mb-4 flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6F0EE]">
-                    <MapPin className="h-5 w-5 text-[#0F5C4E]" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm leading-tight font-bold text-gray-900">
-                      {msg.actionCard.room}
-                    </h4>
-                    <p className="mt-0.5 text-xs font-medium text-gray-500">
-                      {msg.actionCard.date}, {msg.actionCard.time}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onConfirm}
-                  className="w-full rounded-full bg-[#0F5C4E] py-3.5 text-sm font-bold text-white shadow-md shadow-[#0F5C4E]/20 transition-colors hover:bg-[#0B443A]"
-                >
-                  Przejdź do potwierdzenia
-                </button>
-              </div>
-            )}
+            {msg.actionCards?.map((card, index) => {
+              const key = cardKey(msg.id, index);
+              return (
+                <AiActionCard
+                  key={key}
+                  card={card}
+                  isBusy={busyCardKey === key}
+                  isApplied={appliedKeys.includes(key)}
+                  onCreate={onApplyCreate}
+                  onModify={(c) => void handleModify(key, c)}
+                />
+              );
+            })}
           </div>
         ))}
 

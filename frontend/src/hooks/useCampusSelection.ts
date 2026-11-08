@@ -7,6 +7,8 @@ export interface UseCampusSelectionResult {
   floor: number;
   selectBuilding: (code: BuildingCode) => void;
   selectFloor: (level: number) => void;
+  /** Ustawia budynek i piętro naraz (np. z propozycji asystenta). */
+  selectLocation: (code: BuildingCode, level: number) => void;
 }
 
 export function useCampusSelection(
@@ -32,5 +34,12 @@ export function useCampusSelection(
     if (building.floors.some((f) => f.level === level)) setFloor(level);
   };
 
-  return { building, floor, selectBuilding, selectFloor };
+  const selectLocation = (code: BuildingCode, level: number): void => {
+    const target = getBuilding(code);
+    if (!target.floors.some((f) => f.level === level)) return;
+    setBuildingCode(code);
+    setFloor(level);
+  };
+
+  return { building, floor, selectBuilding, selectFloor, selectLocation };
 }

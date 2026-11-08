@@ -167,6 +167,16 @@ describe("useTimelineBooking", () => {
     expect(result.current.isOverlapping).toBe(true);
   });
 
+  it("setSlot ustawia start i czas trwania naraz, w granicach doby", () => {
+    const { result } = renderHook(() => useTimelineBooking(freeRoom, TODAY));
+    act(() => result.current.setSlot(16 * 60, 120));
+    expect(result.current.selectedStart).toBe(16 * 60);
+    expect(result.current.duration).toBe(120);
+
+    act(() => result.current.setSlot(23 * 60, 120));
+    expect(result.current.selectedStart + result.current.duration).toBeLessThanOrEqual(DAY_END);
+  });
+
   it("nie zgłasza kolizji, gdy zakres nie obejmuje dnia z rezerwacją", () => {
     const { result } = renderHook(() =>
       useTimelineBooking(labRoom, TOMORROW, 14 * 60, 45, "2026-10-23"),

@@ -6,6 +6,8 @@ export type SidebarTab = "ai" | "details";
 
 export type DragMode = "move" | "resize";
 
+import type { BuildingCode } from "./campus";
+
 export type { Room } from "./campus";
 
 export interface Booking {
@@ -42,17 +44,46 @@ export interface MyReservation {
   title: string;
 }
 
-export interface ActionCard {
-  room: string;
-  time: string;
+export type ActionCardKind = "create" | "modify" | "create_series";
+
+export interface SeriesSlot {
   date: string;
+  start: string;
+  end: string;
+}
+
+export interface ActionCard {
+  kind: ActionCardKind;
+  roomId: string;
+  roomSignature: string;
+  roomName: string;
+  /** Etykieta typu sali (np. "Laboratorium") */
+  roomType: string;
+  buildingCode: BuildingCode;
+  floor: number;
+  date: string;
+  start: string;
+  end: string;
+  reason: string;
+  /** Tylko dla kind === "modify" */
+  reservationId?: string;
+  /** Tylko kind === "create_series": wszystkie terminy serii */
+  slots?: SeriesSlot[];
+  title?: string;
+  previous?: {
+    roomSignature: string;
+    roomName: string;
+    date: string;
+    start: string;
+    end: string;
+  };
 }
 
 export interface ChatMessage {
   id: string;
   sender: ChatSender;
   text: string;
-  actionCard?: ActionCard;
+  actionCards?: ActionCard[];
 }
 
 export interface AiQueryPayload {
@@ -61,9 +92,23 @@ export interface AiQueryPayload {
   date: string;
   start: string;
   end: string;
+  history?: { sender: ChatSender; text: string }[];
 }
 
 export interface AiQueryResponse {
   text: string;
-  actionCard?: ActionCard;
+  actionCards: ActionCard[];
+}
+
+export interface UpdateBookingPayload {
+  roomId: string;
+  date: string;
+  start: string;
+  end: string;
+}
+
+export interface CreateSeriesPayload {
+  roomId: string;
+  title: string;
+  slots: SeriesSlot[];
 }

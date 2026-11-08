@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lt } from "drizzle-orm";
+import { and, asc, eq, gt, lt, ne } from "drizzle-orm";
 import type { AppDatabase } from "../../db/index.js";
 import { reservations, rooms } from "../../db/schema.js";
 import type { AppRole } from "../../db/schema.js";
@@ -147,6 +147,104 @@ export function listMyReservations(
     .where(and(eq(reservations.userId, userId), gt(reservations.endTime, nowIso)))
     .orderBy(asc(reservations.startTime))
     .all();
+}
+
+/**
+ * Czy w sali istnieje rezerwacja nakładająca się na przedział
+ * (existing.start < end AND existing.end > start). `excludeId` pomija
+ * wskazaną rezerwację (przy jej edycji).
+ */
+export function hasConflict(
+  database: Pick<AppDatabase, "select">,
+  roomId: string,
+  startTime: string,
+  endTime: string,
+  excludeId?: string,
+): boolean {
+  const conditions = [
+    eq(reservations.roomId, roomId),
+    lt(reservations.startTime, endTime),
+    gt(reservations.endTime, startTime),
+  ];
+  if (excludeId) conditions.push(ne(reservations.id, excludeId));
+  const row = database
+    .select({ id: reservations.id })
+    .from(reservations)
+    .where(and(...conditions))
+    .limit(1)
+    .get();
+  return row !== undefined;
+}
+
+export interface UpdateReservationInput {
+  roomId: string;
+  startTime: string;
+  endTime: string;
+  title?: string;
+}
+
+export type UpdateReservationResult =
+  | ReservationRow
+  | "NOT_FOUND"
+  | "FORBIDDEN"
+  | "ROOM_NOT_FOUND"
+  | "ROOM_NOT_BOOKABLE"
+  | "SLOT_TAKEN";
+
+/**
+ * Zmienia salę/termin (i opcjonalnie tytuł) rezerwacji w jednej transakcji.
+ * Przy kolizji nic się nie zmienia (rezerwacja zostaje w starym terminie).
+ */
+export function updateReservation(
+  database: AppDatabase,
+  id: string,
+  input: UpdateReservationInput,
+  actor: { userId: string; role: AppRole },
+): UpdateReservationResult {
+  return database.transaction(
+    (tx): UpdateReservationResult => {
+      const existing = tx
+        .select({ userId: reservations.userId })
+        .from(reservations)
+        .where(eq(reservations.id, id))
+        .get();
+      if (!existing) return "NOT_FOUND";
+      if (existing.userId !== actor.userId && actor.role !== "ADMIN") {
+        return "FORBIDDEN";
+      }
+
+      const room = tx
+        .select({ id: rooms.id, isPlaceholder: rooms.isPlaceholder })
+        .from(rooms)
+        .where(eq(rooms.id, input.roomId))
+        .get();
+      if (!room) return "ROOM_NOT_FOUND";
+      if (room.isPlaceholder) return "ROOM_NOT_BOOKABLE";
+
+      if (hasConflict(tx, input.roomId, input.startTime, input.endTime, id)) {
+        return "SLOT_TAKEN";
+      }
+
+      return tx
+        .update(reservations)
+        .set({
+          roomId: input.roomId,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          ...(input.title !== undefined ? { title: input.title } : {}),
+        })
+        .where(eq(reservations.id, id))
+        .returning({
+          id: reservations.id,
+          roomId: reservations.roomId,
+          startTime: reservations.startTime,
+          endTime: reservations.endTime,
+          title: reservations.title,
+        })
+        .get();
+    },
+    { behavior: "immediate" },
+  );
 }
 
 export type DeleteReservationResult = "NOT_FOUND" | "FORBIDDEN" | "DELETED";

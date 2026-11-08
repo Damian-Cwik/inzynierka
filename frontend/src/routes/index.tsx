@@ -9,13 +9,13 @@ import { FloorPlan } from "@/components/dashboard/FloorPlan";
 import { RoomDetailsTab } from "@/components/dashboard/RoomDetailsTab";
 import { TimelineScheduler } from "@/components/dashboard/TimelineScheduler";
 import { useCampusSelection } from "@/hooks/useCampusSelection";
-import { formatTime, useTimelineBooking } from "@/hooks/useTimelineBooking";
+import { formatTime, parseTime, useTimelineBooking } from "@/hooks/useTimelineBooking";
 import { createBooking } from "@/services/bookingApi";
 import { getTodayIsoDate } from "@/lib/date";
 import { connectRealtime } from "@/lib/realtime";
 import { getRooms } from "@/services/campusApi";
 import type { BuildingCode } from "@/types/campus";
-import type { Room, SidebarTab } from "@/types/dashboard";
+import type { ActionCard, Room, SidebarTab } from "@/types/dashboard";
 
 export const Route = createFileRoute("/")({
   component: DashboardIndex,
@@ -27,6 +27,7 @@ function DashboardIndex() {
     floor: activeFloor,
     selectBuilding,
     selectFloor,
+    selectLocation,
   } = useCampusSelection();
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIsoDate);
   const [selectedEndDate, setSelectedEndDate] =
@@ -43,6 +44,8 @@ function DashboardIndex() {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isTimelineExpanded, setIsTimelineExpanded] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  // Sala z propozycji asystenta, której piętro jeszcze się ładuje.
+  const [pendingRoomId, setPendingRoomId] = useState<string | null>(null);
 
   const selectedRoom: Room | null =
     rooms.find((r) => r.id === selectedRoomId) ?? rooms[0] ?? null;
@@ -98,6 +101,24 @@ function DashboardIndex() {
       cancelled = true;
     };
   }, [building.code, activeFloor, reloadKey]);
+
+  // Gdy sala z propozycji pojawi się na liście (po zmianie piętra) - wybierz ją
+  // i otwórz potwierdzenie. Dzięki temu modal nigdy nie dotyczy starej sali.
+  useEffect(() => {
+    if (!pendingRoomId || !rooms.some((r) => r.id === pendingRoomId)) return;
+    setSelectedRoomId(pendingRoomId);
+    setPendingRoomId(null);
+    setIsSidebarOpen(false);
+    setIsModalOpen(true);
+  }, [pendingRoomId, rooms]);
+
+  const handleApplyAiCreate = (card: ActionCard): void => {
+    selectLocation(card.buildingCode, card.floor);
+    handleChangeDateRange(card.date, card.date);
+    const start = parseTime(card.start);
+    timeline.setSlot(start, parseTime(card.end) - start);
+    setPendingRoomId(card.roomId);
+  };
 
   const handleFloorChange = (floor: number): void => {
     selectFloor(floor);
@@ -226,7 +247,8 @@ function DashboardIndex() {
               date={selectedDate}
               selectedStart={timeline.selectedStart}
               duration={timeline.duration}
-              onConfirm={openModal}
+              onApplyCreate={handleApplyAiCreate}
+              onChanged={silentReload}
             />
           }
         />

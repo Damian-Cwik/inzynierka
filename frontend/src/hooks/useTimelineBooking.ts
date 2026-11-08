@@ -129,6 +129,8 @@ export interface UseTimelineBookingResult {
   timelineRef: RefObject<HTMLDivElement | null>;
   changeStart: (deltaMins: number) => void;
   changeDuration: (deltaMins: number) => void;
+  /** Ustawia przedział naraz (start i czas trwania w minutach). */
+  setSlot: (start: number, duration: number) => void;
   startMove: (e: DragStartEvent) => void;
   startResize: (e: DragStartEvent) => void;
   getStatusFor: (room: Room) => RoomStatus;
@@ -156,6 +158,12 @@ export function useTimelineBooking(
 
   const changeDuration = (deltaMins: number): void => {
     setDuration((prev) => clampDuration(prev + deltaMins, selectedStart));
+  };
+
+  const setSlot = (start: number, nextDuration: number): void => {
+    const safeDuration = clampDuration(snap(nextDuration), 0);
+    setDuration(safeDuration);
+    setSelectedStart(clampStart(snap(start), safeDuration));
   };
 
   const beginDrag = (mode: DragMode, e: DragStartEvent): void => {
@@ -245,6 +253,7 @@ export function useTimelineBooking(
     timelineRef,
     changeStart,
     changeDuration,
+    setSlot,
     startMove,
     startResize,
     getStatusFor,
