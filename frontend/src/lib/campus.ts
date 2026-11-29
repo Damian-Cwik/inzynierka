@@ -32,8 +32,6 @@ export function getBuilding(code: BuildingCode): Building {
 
 export const roomMetaSchema = z.object({
   signature: z.string(),
-  capacity: z.number().int(),
-  area: z.string(),
   svgId: z.string(),
   placeholder: z.boolean(),
 });

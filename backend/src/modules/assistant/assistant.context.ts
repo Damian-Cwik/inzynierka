@@ -16,19 +16,6 @@ import {
 /** Na ile dni do przodu (od dziś) podajemy modelowi wolne okna. */
 export const CONTEXT_DAYS = 14;
 
-/**
- * Baza nie przechowuje pojemności - to dane pomocnicze per slot SVG
- * (kopia SLOT_DETAILS z frontend/src/services/campusApi.ts).
- */
-const SLOT_CAPACITY: Record<string, number> = {
-  "slot-1": 60,
-  "slot-2": 30,
-  "slot-3": 25,
-  "slot-4": 20,
-  "slot-5": 15,
-  "slot-6": 28,
-};
-
 export interface BookableRoom {
   id: string;
   signature: string;
@@ -36,7 +23,6 @@ export interface BookableRoom {
   roomType: RoomType;
   buildingCode: string;
   floor: number;
-  capacity: number | null;
   description: string | null;
 }
 
@@ -115,7 +101,6 @@ export function listBookableRooms(database: AppDatabase): BookableRoom[] {
       signature: rooms.signature,
       name: rooms.name,
       roomType: rooms.roomType,
-      svgId: rooms.svgId,
       description: rooms.description,
       buildingCode: buildings.code,
       floor: floors.level,
@@ -125,11 +110,7 @@ export function listBookableRooms(database: AppDatabase): BookableRoom[] {
     .innerJoin(buildings, eq(floors.buildingId, buildings.id))
     .where(eq(rooms.isPlaceholder, false))
     .orderBy(asc(buildings.code), asc(floors.level), asc(rooms.signature))
-    .all()
-    .map(({ svgId, ...room }) => ({
-      ...room,
-      capacity: SLOT_CAPACITY[svgId] ?? null,
-    }));
+    .all();
 }
 
 const addDays = (date: string, days: number): string => {
@@ -210,7 +191,6 @@ export function buildAssistantContext(
       roomType: room.roomType,
       building: room.buildingCode,
       floor: room.floor,
-      capacity: room.capacity,
       description: clip(room.description, 120) || undefined,
       freeWindows: free,
     };

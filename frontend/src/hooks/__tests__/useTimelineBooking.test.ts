@@ -33,8 +33,6 @@ const baseRoom: Room = {
   signature: "C101/102",
   name: "Aula wykładowa",
   roomType: "Aula",
-  capacity: 60,
-  area: "62.40 m²",
   svgId: "slot-1",
   shape: { kind: "rect", x: 0, y: 0, width: 100, height: 100 },
   bookings: [],

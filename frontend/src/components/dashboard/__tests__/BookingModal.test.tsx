@@ -105,6 +105,10 @@ describe("BookingModal", () => {
       .mockRejectedValue(new Error("Serwer niedostępny"));
     renderModal({ onSubmit: failing });
 
+    fireEvent.change(
+      screen.getByPlaceholderText("np. Konsultacje ze studentami"),
+      { target: { value: "Konsultacje" } },
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Zatwierdź Rezerwację" }),
     );
@@ -112,6 +116,28 @@ describe("BookingModal", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Serwer niedostępny");
     expect(screen.queryByText("Zarezerwowano!")).toBeNull();
+  });
+
+  it("nie wysyła rezerwacji bez tytułu i pokazuje błąd", () => {
+    const { submit } = renderModal();
+
+    fireEvent.change(
+      screen.getByPlaceholderText("np. Konsultacje ze studentami"),
+      { target: { value: "   " } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Zatwierdź Rezerwację" }),
+    );
+
+    expect(submit).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Podaj cel lub tytuł rezerwacji.",
+    );
+  });
+
+  it("etykieta tytułu nie zawiera dopisku Opcjonalnie", () => {
+    renderModal();
+    expect(screen.queryByText(/opcjonalnie/i)).toBeNull();
   });
 
   it("rozwija panel edycji czasu po kliknięciu Edytuj", () => {

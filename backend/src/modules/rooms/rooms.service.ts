@@ -13,6 +13,18 @@ export interface RoomWithReservations {
   reservations: { id: string; startTime: string; endTime: string; title: string }[];
 }
 
+/** Wszystkie sale, które można rezerwować (bez placeholderów), po sygnaturze. */
+export function listBookableRooms(
+  database: AppDatabase,
+): { id: string; signature: string; name: string }[] {
+  return database
+    .select({ id: rooms.id, signature: rooms.signature, name: rooms.name })
+    .from(rooms)
+    .where(eq(rooms.isPlaceholder, false))
+    .orderBy(asc(rooms.signature))
+    .all();
+}
+
 /**
  * Sale piętra wraz z aktywnymi i przyszłymi rezerwacjami (end > now,
  * start < horizon), posortowanymi po starcie.

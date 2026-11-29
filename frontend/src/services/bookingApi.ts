@@ -44,6 +44,33 @@ const mineResponseSchema = z.object({
   }),
 });
 
+const allRoomsResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({
+    rooms: z.array(
+      z.object({
+        id: z.string(),
+        signature: z.string(),
+        name: z.string(),
+      }),
+    ),
+  }),
+});
+
+export type BookableRoom = z.infer<
+  typeof allRoomsResponseSchema
+>["data"]["rooms"][number];
+
+/** Wszystkie rezerwowalne sale (do wyboru sali przy edycji rezerwacji). */
+export async function getAllRooms(): Promise<BookableRoom[]> {
+  try {
+    const response = await api.get<unknown>("/rooms/all");
+    return allRoomsResponseSchema.parse(response.data).data.rooms;
+  } catch (error: unknown) {
+    throw new Error(getApiErrorMessage(error));
+  }
+}
+
 /**
  * Zapisuje rezerwację w bazie. Rozwiązuje się dopiero po twardym potwierdzeniu
  * zapisu przez backend; w przeciwnym razie rzuca błąd, a stan UI pozostaje bez zmian.

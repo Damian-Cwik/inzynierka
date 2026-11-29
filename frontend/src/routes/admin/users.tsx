@@ -6,6 +6,7 @@ import { UserFormModal } from "@/components/admin/UserFormModal";
 import {
   ConfirmDialog,
   fieldClass,
+  selectClass,
   Pagination,
   primaryButtonClass,
 } from "@/components/admin/ui";
@@ -104,7 +105,7 @@ function AdminUsers() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <select
-          className={`${fieldClass} sm:max-w-[200px]`}
+          className={`${selectClass} sm:max-w-[200px]`}
           value={role}
           onChange={(e) => {
             setRole(e.target.value as RoleFilter);

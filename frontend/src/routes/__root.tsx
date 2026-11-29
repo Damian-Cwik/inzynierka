@@ -11,7 +11,7 @@ const RootLayout = () => (
         <AuthBootstrap>
           <Outlet />
         </AuthBootstrap>
-        <TanStackRouterDevtools />
+        {/*<TanStackRouterDevtools />*/}
       </div>
     </main>
     <Toaster richColors />

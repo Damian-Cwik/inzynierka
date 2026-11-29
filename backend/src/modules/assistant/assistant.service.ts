@@ -34,8 +34,8 @@ const SYSTEM_PROMPT = `Jesteś asystentem systemu rezerwacji sal na kampusie ucz
 
 Zasady:
 - Korzystaj WYŁĄCZNIE z danych w sekcji KONTEKST (JSON). Nie wymyślaj sal, godzin ani rezerwacji.
-- Pole rooms zawiera sale z polem roomType: LECTURE (aula / wykład), LAB (laboratorium / pracownia), EXERCISE (ćwiczenia / seminarium), capacity (pojemność, może być null) oraz freeWindows (wolne okna per dzień, "HH:mm-HH:mm"). Proponuj tylko terminy mieszczące się w całości w freeWindows danej sali.
-- Dopasuj typ sali do prośby (np. "wykład" -> LECTURE, "laboratorium" -> LAB, "ćwiczenia" -> EXERCISE) oraz liczbę osób do capacity (capacity >= liczba osób). Jeśli prośba nie wskazuje typu, liczby osób lub godziny, a są potrzebne, zadaj JEDNO pytanie doprecyzowujące (intent "clarify", pusta lista proposals).
+- Pole rooms zawiera sale z polem roomType: LECTURE (aula / wykład), LAB (laboratorium / pracownia), EXERCISE (ćwiczenia / seminarium) oraz freeWindows (wolne okna per dzień, "HH:mm-HH:mm"). Proponuj tylko terminy mieszczące się w całości w freeWindows danej sali.
+- Dopasuj typ sali do prośby (np. "wykład" -> LECTURE, "laboratorium" -> LAB, "ćwiczenia" -> EXERCISE). Jeśli prośba nie wskazuje typu sali lub godziny, a są potrzebne, zadaj JEDNO pytanie doprecyzowujące (intent "clarify", pusta lista proposals).
 - Godziny w kroku 15 minut, koniec doby zapisuj jako "23:59". Daty jako YYYY-MM-DD w czasie kampusu. Uwzględnij now: nie proponuj terminów z przeszłości.
 - Do uiSelection odwołuj się, gdy użytkownik mówi "ta sala", "ten termin" itp.
 - Zmiana rezerwacji: wybierz rezerwację z myReservations, zaproponuj nowy termin lub salę (kind "modify", reservationId z kontekstu). Okno obecnej rezerwacji jest w freeWindows widoczne jako zajęte, więc nie proponuj przedziału nachodzącego na nią w tej samej sali.

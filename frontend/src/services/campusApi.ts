@@ -13,16 +13,6 @@ const roomTypeLabels: Record<string, string> = {
   EXERCISE: "Sala ćwiczeniowa",
 };
 
-// Baza nie przechowuje pojemności ani powierzchni - dane pomocnicze per slot SVG.
-const SLOT_DETAILS: Record<SvgSlotId, { capacity: number; area: string }> = {
-  "slot-1": { capacity: 60, area: "62.40 m²" },
-  "slot-2": { capacity: 30, area: "45.10 m²" },
-  "slot-3": { capacity: 25, area: "48.50 m²" },
-  "slot-4": { capacity: 20, area: "71.20 m²" },
-  "slot-5": { capacity: 15, area: "38.90 m²" },
-  "slot-6": { capacity: 28, area: "56.23 m²" },
-};
-
 const roomsResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
@@ -91,7 +81,6 @@ export async function getRooms(
 
   return parsed.data.rooms.flatMap((room): Room[] => {
     if (!isSlotId(room.svgId)) return [];
-    const details = SLOT_DETAILS[room.svgId];
     return [
       {
         id: room.id,
@@ -101,8 +90,6 @@ export async function getRooms(
         signature: room.signature,
         name: room.name,
         roomType: roomTypeLabels[room.roomType] ?? room.roomType,
-        capacity: details.capacity,
-        area: details.area,
         svgId: room.svgId,
         shape: ROOM_SHAPES[room.svgId],
         bookings: room.reservations.map(toBooking),

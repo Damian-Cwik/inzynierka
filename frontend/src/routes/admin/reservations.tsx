@@ -4,7 +4,12 @@ import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import * as z from "zod";
 import { ReservationEditModal } from "@/components/admin/ReservationEditModal";
-import { ConfirmDialog, fieldClass, Pagination } from "@/components/admin/ui";
+import {
+  ConfirmDialog,
+  fieldClass,
+  Pagination,
+  selectClass,
+} from "@/components/admin/ui";
 import { getApiErrorMessage } from "@/lib/apiErrors";
 import { formatDateLabel } from "@/lib/date";
 import { getAdminRooms, listAdminReservations } from "@/services/adminApi";
@@ -115,7 +120,7 @@ function AdminReservations() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <select
-          className={fieldClass}
+          className={selectClass}
           aria-label="Użytkownik"
           value={userId ?? ""}
           onChange={(e) => {
@@ -137,7 +142,7 @@ function AdminReservations() {
           ))}
         </select>
         <select
-          className={fieldClass}
+          className={selectClass}
           aria-label="Sala"
           value={roomId}
           onChange={(e) => {

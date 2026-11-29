@@ -60,3 +60,4 @@ dist-ssr
 *.sw?
 
 routeTree.gen.ts
+docs

@@ -27,8 +27,6 @@ export interface Room {
   signature: string;
   name: string;
   roomType: string;
-  capacity: number;
-  area: string;
   svgId: string;
   shape: RoomShape;
   bookings: Booking[];

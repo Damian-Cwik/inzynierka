@@ -49,7 +49,11 @@ describe("AiActionCard", () => {
     const onCreate = vi.fn<(card: ActionCard) => void>();
     const onModify = vi.fn<(card: ActionCard) => void>();
     render(
-      <AiActionCard card={createCard} onCreate={onCreate} onModify={onModify} />,
+      <AiActionCard
+        card={createCard}
+        onCreate={onCreate}
+        onModify={onModify}
+      />,
     );
 
     expect(screen.getByText(/C106/)).toBeTruthy();
@@ -68,7 +72,11 @@ describe("AiActionCard", () => {
     const onCreate = vi.fn<(card: ActionCard) => void>();
     const onModify = vi.fn<(card: ActionCard) => void>();
     render(
-      <AiActionCard card={modifyCard} onCreate={onCreate} onModify={onModify} />,
+      <AiActionCard
+        card={modifyCard}
+        onCreate={onCreate}
+        onModify={onModify}
+      />,
     );
 
     expect(screen.getByText(/C101, 2026-10-28, 14:00-15:00/)).toBeTruthy();
@@ -84,12 +92,17 @@ describe("AiActionCard", () => {
     const { rerender } = render(
       <AiActionCard card={modifyCard} isBusy onCreate={noop} onModify={noop} />,
     );
-    expect(
-      (screen.getByRole("button") as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(
+      true,
+    );
 
     rerender(
-      <AiActionCard card={modifyCard} isApplied onCreate={noop} onModify={noop} />,
+      <AiActionCard
+        card={modifyCard}
+        isApplied
+        onCreate={noop}
+        onModify={noop}
+      />,
     );
     const button = screen.getByRole("button", {
       name: "Zmiana zatwierdzona",
@@ -101,7 +114,11 @@ describe("AiActionCard", () => {
     const onCreate = vi.fn<(card: ActionCard) => void>();
     const onModify = vi.fn<(card: ActionCard) => void>();
     render(
-      <AiActionCard card={seriesCard} onCreate={onCreate} onModify={onModify} />,
+      <AiActionCard
+        card={seriesCard}
+        onCreate={onCreate}
+        onModify={onModify}
+      />,
     );
 
     expect(screen.getByText("2026-11-10, 10:00-11:00")).toBeTruthy();

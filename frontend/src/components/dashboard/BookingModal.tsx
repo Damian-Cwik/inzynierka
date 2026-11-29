@@ -112,6 +112,10 @@ export function BookingModal({
 
   const handleConfirm = async (): Promise<void> => {
     if (isOverlapping || isSubmitting) return;
+    if (title.trim().length === 0) {
+      setError("Podaj cel lub tytuł rezerwacji.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
 
@@ -227,11 +231,13 @@ export function BookingModal({
                 htmlFor="booking-title"
                 className="ml-2 text-xs font-bold tracking-wider text-gray-700 uppercase"
               >
-                Cel / Tytuł (Opcjonalnie)
+                Cel / Tytuł
               </label>
               <input
                 id="booking-title"
                 type="text"
+                required
+                maxLength={100}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="np. Konsultacje ze studentami"

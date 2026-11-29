@@ -123,16 +123,6 @@ function Auth() {
               dla studentów i wykładowców Akademii Tarnowskiej.
             </p>
           </div>
-
-          <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-            <Building2 className="h-8 w-8 shrink-0 text-[#10B981]" />
-            <div>
-              <p className="text-sm font-bold text-white">
-                Wydział Nauk Technicznych
-              </p>
-              <p className="text-xs text-[#D0E3DF]">Dostęp do infrastruktury</p>
-            </div>
-          </div>
         </div>
 
         <div className="flex w-full flex-col justify-center p-8 sm:p-14 md:w-7/12 lg:px-24">
@@ -236,7 +226,7 @@ function Auth() {
       </Card>
 
       <div className="mt-8 flex flex-1 items-end pb-2 text-center text-xs font-medium text-gray-400">
-        © 2026 Akademia Tarnowska. Wszelkie prawa zastrzeżone.
+        {/*© 2026 Akademia Tarnowska. Wszelkie prawa zastrzeżone.*/}
       </div>
     </div>
   );

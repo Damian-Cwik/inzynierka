@@ -10,6 +10,7 @@ import {
   fieldClass,
   primaryButtonClass,
   secondaryButtonClass,
+  selectClass,
 } from "./ui";
 
 interface ReservationEditModalProps {
@@ -71,7 +72,7 @@ export function ReservationEditModal({
         </Field>
         <Field label="Sala">
           <select
-            className={fieldClass}
+            className={selectClass}
             value={roomId}
             onChange={(e) => setRoomId(e.target.value)}
           >

@@ -4,6 +4,9 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 export const fieldClass =
   "w-full rounded-2xl border border-gray-100 bg-[#F7F8FA] px-4 py-2.5 text-sm font-medium text-gray-900 outline-none transition-colors focus:border-[#0F5C4E]/40 focus:bg-white disabled:opacity-60";
 
+/** Jak `fieldClass`, ale z własną strzałką i odstępem od prawej krawędzi. */
+export const selectClass = `${fieldClass} select-chevron appearance-none pr-11`;
+
 export const primaryButtonClass =
   "rounded-full bg-[#0F5C4E] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#0c4a3f] disabled:opacity-50";
 

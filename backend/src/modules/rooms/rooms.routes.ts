@@ -6,7 +6,7 @@ import { serverError } from "../../lib/responses.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import type { AuthEnv } from "../auth/auth.middleware.js";
 import { BOOKING_HORIZON_DAYS } from "../reservations/reservations.time.js";
-import { listRoomsForFloor } from "./rooms.service.js";
+import { listBookableRooms, listRoomsForFloor } from "./rooms.service.js";
 
 const roomsQuerySchema = z.object({
   building: z.enum(["C", "D"]),
@@ -18,6 +18,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const rooms = new Hono<AuthEnv>();
 
 rooms.use("*", requireAuth);
+
+/** Lista wszystkich rezerwowalnych sal (np. do zmiany sali w edycji rezerwacji). */
+rooms.get("/all", (c) => {
+  try {
+    return c.json({ success: true, data: { rooms: listBookableRooms(db) } });
+  } catch (error) {
+    return serverError(c, error);
+  }
+});
 
 rooms.get("/", zValidator("query", roomsQuerySchema), (c) => {
   const { building, floor } = c.req.valid("query");

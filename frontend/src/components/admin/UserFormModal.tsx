@@ -11,6 +11,7 @@ import {
   fieldClass,
   primaryButtonClass,
   secondaryButtonClass,
+  selectClass,
 } from "./ui";
 
 interface UserFormModalProps {
@@ -101,7 +102,7 @@ export function UserFormModal({
         </Field>
         <Field label="Rola">
           <select
-            className={fieldClass}
+            className={selectClass}
             value={role}
             disabled={isSelf}
             onChange={(e) => setRole(e.target.value as "USER" | "ADMIN")}
