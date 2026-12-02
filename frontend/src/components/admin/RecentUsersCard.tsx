@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AdminCard, EmptyHint } from "./ui";
+import { ROLE_BADGE_CLASS, ROLE_LABELS } from "@/lib/roles";
 import type { AdminStats } from "@/types/admin";
 
 export function RecentUsersCard({
@@ -39,13 +40,9 @@ export function RecentUsersCard({
                 </div>
                 <div className="shrink-0 text-right">
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      user.role === "ADMIN"
-                        ? "bg-[#E6F0EE] text-[#0F5C4E]"
-                        : "bg-gray-100 text-gray-600"
-                    }`}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${ROLE_BADGE_CLASS[user.role]}`}
                   >
-                    {user.role === "ADMIN" ? "Admin" : "Użytkownik"}
+                    {ROLE_LABELS[user.role]}
                   </span>
                   <p className="mt-1 text-[11px] text-gray-400">
                     {user.createdAt.slice(0, 10)}

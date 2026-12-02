@@ -119,7 +119,11 @@ export async function updateUser(
   id: string,
   input: UserAdminUpdateInput,
 ): Promise<UserDto | "NOT_FOUND" | "EMAIL_TAKEN" | "LAST_ADMIN"> {
-  if (input.role === APP_ROLES.USER && (await isLastAdmin(id))) {
+  if (
+    input.role !== undefined &&
+    input.role !== APP_ROLES.ADMIN &&
+    (await isLastAdmin(id))
+  ) {
     return "LAST_ADMIN";
   }
 

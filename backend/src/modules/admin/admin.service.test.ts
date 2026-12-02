@@ -89,7 +89,7 @@ describe("listAdminRooms / getAdminStats", () => {
   it("liczy użytkowników, adminów i rezerwacje", () => {
     expect(getAdminStats(db, new Date("2030-01-11T00:00:00.000Z"))).toMatchObject(
       {
-        usersTotal: 3,
+        usersTotal: 4,
         adminsTotal: 1,
         reservationsTotal: 2,
         upcomingReservations: 1,
@@ -137,7 +137,7 @@ describe("getAdminStats: widgety przeglądu", () => {
       .where(eq(reservations.title, "Wykład Algebra"));
 
     const stats = getAdminStats(db, now);
-    expect(stats.recentUsers).toHaveLength(3);
+    expect(stats.recentUsers).toHaveLength(4);
     expect(stats.recentUsers.at(-1)?.id).toBe("u1");
     expect(stats.recentReservations.map((r) => r.title)).toEqual([
       "Laboratorium",

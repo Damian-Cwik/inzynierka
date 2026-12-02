@@ -1,6 +1,10 @@
+import type { AppRole } from "../../db/schema.js";
 import { utcToWall, wallToUtc } from "../../lib/campusTime.js";
+import {
+  LECTURER_HORIZON_MONTHS,
+  bookingHorizonLimit,
+} from "../../lib/permissions.js";
 
-export const BOOKING_HORIZON_DAYS = 90;
 export const MAX_RANGE_DAYS = 31;
 export const DAY_START_MINUTES = 0;
 /** Koniec doby (00:00 dnia następnego). W API zapisywany jako "23:59". */
@@ -8,7 +12,6 @@ export const DAY_END_MINUTES = 24 * 60;
 export const END_OF_DAY_LABEL = "23:59";
 export const SNAP_MINUTES = 15;
 export const MIN_DURATION_MINUTES = 15;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ReservationTimeResult =
   | { ok: true; startTime: string; endTime: string }
@@ -56,6 +59,7 @@ export function listDatesInRange(from: string, to: string): string[] | null {
 export function resolveReservationTime(
   input: { date: string; start: string; end: string },
   now: Date = new Date(),
+  role: AppRole = "LECTURER",
 ): ReservationTimeResult {
   const start = toMinutes(input.start);
   const rawEnd = toMinutes(input.end);
@@ -90,10 +94,11 @@ export function resolveReservationTime(
   if (startMs < now.getTime()) {
     return { ok: false, reason: "Nie można rezerwować w przeszłości" };
   }
-  if (startMs > now.getTime() + BOOKING_HORIZON_DAYS * DAY_MS) {
+  const limit = bookingHorizonLimit(role, now);
+  if (limit !== null && startMs > limit.getTime()) {
     return {
       ok: false,
-      reason: `Rezerwacje są możliwe do ${BOOKING_HORIZON_DAYS} dni w przód`,
+      reason: `Rezerwacje są możliwe do ${LECTURER_HORIZON_MONTHS} miesięcy w przód`,
     };
   }
 

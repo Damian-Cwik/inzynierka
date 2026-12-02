@@ -1,11 +1,11 @@
 import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 import type { AppDatabase } from "../../db/index.js";
 import { buildings, floors, reservations, rooms } from "../../db/schema.js";
-import type { RoomType } from "../../db/schema.js";
+import type { AppRole, RoomType } from "../../db/schema.js";
 import { campusNow, utcToWall, wallToUtc } from "../../lib/campusTime.js";
+import { bookingHorizonLimit, canManageReservations } from "../../lib/permissions.js";
 import { listMyReservations } from "../reservations/reservations.service.js";
 import {
-  BOOKING_HORIZON_DAYS,
   DAY_END_MINUTES,
   END_OF_DAY_LABEL,
   MIN_DURATION_MINUTES,
@@ -141,10 +141,12 @@ export interface AssistantContext {
  */
 export function buildAssistantContext(
   database: AppDatabase,
-  params: { userId: string; ui: UiContext; now?: Date },
+  params: { userId: string; role?: AppRole; ui: UiContext; now?: Date },
 ): AssistantContext {
   const now = params.now ?? new Date();
   const wallNow = campusNow(now);
+  const horizonLimit = bookingHorizonLimit(params.role ?? "LECTURER", now);
+  const canReserve = canManageReservations(params.role ?? "LECTURER");
   const bookable = listBookableRooms(database);
 
   const lastDate = addDays(wallNow.date, CONTEXT_DAYS - 1);
@@ -218,7 +220,10 @@ export function buildAssistantContext(
   const payload = {
     now: { date: wallNow.date, time: wallNow.time, timeZone: "Europe/Warsaw" },
     limits: {
-      horizonDays: BOOKING_HORIZON_DAYS,
+      horizonDays: horizonLimit
+        ? Math.round((horizonLimit.getTime() - now.getTime()) / 86_400_000)
+        : null,
+      canReserve: canReserve,
       stepMinutes: SNAP_MINUTES,
       minDurationMinutes: MIN_DURATION_MINUTES,
       endOfDayLabel: END_OF_DAY_LABEL,

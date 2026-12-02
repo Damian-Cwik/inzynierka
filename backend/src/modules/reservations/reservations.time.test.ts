@@ -4,8 +4,12 @@ import { listDatesInRange, resolveReservationTime } from "./reservations.time.js
 // 2026-10-21 12:00 w Warszawie (+02:00)
 const NOW = new Date("2026-10-21T10:00:00.000Z");
 
-const resolve = (date: string, start: string, end: string) =>
-  resolveReservationTime({ date, start, end }, NOW);
+const resolve = (
+  date: string,
+  start: string,
+  end: string,
+  role: "STUDENT" | "LECTURER" | "ADMIN" = "LECTURER",
+) => resolveReservationTime({ date, start, end }, NOW, role);
 
 describe("resolveReservationTime", () => {
   it("akceptuje poprawny przedział i zwraca ISO UTC", () => {
@@ -60,9 +64,15 @@ describe("resolveReservationTime", () => {
     expect(resolve("2026-10-21", "09:00", "10:00").ok).toBe(false);
   });
 
-  it("odrzuca daty poza horyzontem 90 dni", () => {
-    expect(resolve("2027-01-18", "10:00", "11:00").ok).toBe(true);
-    expect(resolve("2027-02-10", "10:00", "11:00").ok).toBe(false);
+  it("wykładowca: horyzont to 6 miesięcy od teraz", () => {
+    expect(resolve("2027-04-20", "10:00", "11:00").ok).toBe(true);
+    const tooFar = resolve("2027-04-22", "10:00", "11:00");
+    expect(tooFar.ok).toBe(false);
+    expect(tooFar.ok === false && tooFar.reason).toContain("6 miesięcy");
+  });
+
+  it("admin: brak limitu horyzontu", () => {
+    expect(resolve("2028-06-01", "10:00", "11:00", "ADMIN").ok).toBe(true);
   });
 
   it("odrzuca nieistniejącą datę", () => {

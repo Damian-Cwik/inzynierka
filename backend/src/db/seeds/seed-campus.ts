@@ -26,12 +26,12 @@ const BUILDING_SEEDS: readonly BuildingSeed[] = [
 
 
 const ROOM_TEMPLATES: readonly RoomTemplate[] = [
-  { svgId: 'slot-1', numbers: [1, 2], name: 'Aula wykładowa', roomType: ROOM_TYPES.LECTURE },
-  { svgId: 'slot-2', numbers: [6], name: 'Laboratorium komputerowe', roomType: ROOM_TYPES.LAB },
-  { svgId: 'slot-3', numbers: [5], name: 'Sala ćwiczeniowa', roomType: ROOM_TYPES.EXERCISE },
-  { svgId: 'slot-4', numbers: [9], name: 'Pracownia projektowa', roomType: ROOM_TYPES.LAB },
-  { svgId: 'slot-5', numbers: [11], name: 'Gabinet / Sala seminaryjna', roomType: ROOM_TYPES.EXERCISE },
-  { svgId: 'slot-6', numbers: [12], name: 'Sala ćwiczeniowa', roomType: ROOM_TYPES.EXERCISE },
+  { svgId: 'slot-1', numbers: [1, 2], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
+  { svgId: 'slot-2', numbers: [6], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
+  { svgId: 'slot-3', numbers: [5], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
+  { svgId: 'slot-4', numbers: [9], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
+  { svgId: 'slot-5', numbers: [11], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
+  { svgId: 'slot-6', numbers: [12], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
 ];
 
 const floorId = (code: BuildingCode, level: number): string =>

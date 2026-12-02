@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { getApiErrorMessage } from "@/lib/apiErrors";
+import { ROLE_LABELS, USER_ROLES } from "@/lib/roles";
+import type { UserRole } from "@/types/auth";
 import { createUser, updateUser } from "@/services/usersApi";
 import type { UserListItem } from "@/types/users";
 import {
@@ -33,7 +35,7 @@ export function UserFormModal({
   const [name, setName] = useState<string>(user?.name ?? "");
   const [email, setEmail] = useState<string>(user?.email ?? "");
   const [password, setPassword] = useState<string>("");
-  const [role, setRole] = useState<"USER" | "ADMIN">(user?.role ?? "USER");
+  const [role, setRole] = useState<UserRole>(user?.role ?? "STUDENT");
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
   const handleSubmit = async (event: FormEvent): Promise<void> => {
@@ -105,10 +107,13 @@ export function UserFormModal({
             className={selectClass}
             value={role}
             disabled={isSelf}
-            onChange={(e) => setRole(e.target.value as "USER" | "ADMIN")}
+            onChange={(e) => setRole(e.target.value as UserRole)}
           >
-            <option value="USER">Użytkownik</option>
-            <option value="ADMIN">Administrator</option>
+            {USER_ROLES.map((value) => (
+              <option key={value} value={value}>
+                {ROLE_LABELS[value]}
+              </option>
+            ))}
           </select>
           {isSelf && (
             <span className="text-xs text-gray-500">

@@ -65,7 +65,7 @@ const RESPONSE_SCHEMA = {
             },
           },
         },
-        required: ["kind", "roomSignature", "reason", "slots"],
+        required: ["kind", "roomSignature", "date", "start", "end", "reason", "slots"],
       },
     },
   },

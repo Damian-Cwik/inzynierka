@@ -39,7 +39,7 @@ async function createSession(user: UserDto) {
 }
 
 export async function registerNewUser(input: RegisterInput) {
-  const user = await createUser({ ...input, role: APP_ROLES.USER });
+  const user = await createUser({ ...input, role: APP_ROLES.STUDENT });
   return user ? createSession(user) : null;
 }
 

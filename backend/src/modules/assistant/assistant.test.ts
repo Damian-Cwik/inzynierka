@@ -8,7 +8,12 @@ import {
   findFreeWindows,
   listBookableRooms,
 } from "./assistant.context.js";
-import { runAssistantQuery, validateProposals } from "./assistant.service.js";
+import {
+  findRoom,
+  normalizeTime,
+  runAssistantQuery,
+  validateProposals,
+} from "./assistant.service.js";
 
 const NOW = new Date("2026-10-20T08:00:00.000Z");
 const DAY = "2026-10-28";
@@ -103,7 +108,7 @@ describe("buildAssistantContext", () => {
 describe("validateProposals", () => {
   const baseCtx = (db: ReturnType<typeof createTestDb>, userId = "u1") => ({
     rooms: listBookableRooms(db),
-    actor: { userId, role: "USER" as const },
+    actor: { userId, role: "LECTURER" as const },
     now: NOW,
   });
   const proposal = {
@@ -122,7 +127,7 @@ describe("validateProposals", () => {
     expect(cards[0]).toMatchObject({
       kind: "create",
       roomId: "room-a",
-      roomType: "Aula",
+      roomType: "Sala wykładowa",
     });
   });
 
@@ -198,7 +203,7 @@ describe("validateProposals", () => {
 describe("validateProposals - seria", () => {
   const ctxFor = (db: ReturnType<typeof createTestDb>, notes?: string[]) => ({
     rooms: listBookableRooms(db),
-    actor: { userId: "u1", role: "USER" as const },
+    actor: { userId: "u1", role: "LECTURER" as const },
     now: NOW,
     notes,
   });
@@ -311,7 +316,7 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
     const result = await runAssistantQuery(
       db,
       { apiKey: "klucz-testowy", model: "gemini-test", fetchImpl, now: NOW },
-      { userId: "u1", role: "USER" },
+      { userId: "u1", role: "LECTURER" },
       input,
     );
 
@@ -350,7 +355,7 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
           ],
         }),
       },
-      { userId: "u1", role: "USER" },
+      { userId: "u1", role: "LECTURER" },
       input,
     );
     expect(result.actionCards).toEqual([]);
@@ -360,7 +365,7 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
   it("rzuca GeminiError przy błędzie HTTP i niepoprawnym JSON", async () => {
     const db = createTestDb();
     const deps = { apiKey: "k", model: "m", now: NOW };
-    const actor = { userId: "u1", role: "USER" as const };
+    const actor = { userId: "u1", role: "LECTURER" as const };
     await expect(
       runAssistantQuery(
         db,
@@ -381,5 +386,286 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
         input,
       ),
     ).rejects.toThrow("niepoprawny format");
+  });
+});
+
+describe("normalizeTime i findRoom", () => {
+  it("normalizuje popularne zapisy godzin", () => {
+    expect(normalizeTime("18")).toBe("18:00");
+    expect(normalizeTime("8:00")).toBe("08:00");
+    expect(normalizeTime("18.30")).toBe("18:30");
+    expect(normalizeTime("24:00")).toBe("23:59");
+    expect(normalizeTime("18:00")).toBe("18:00");
+    expect(normalizeTime("wieczorem")).toBe("wieczorem");
+  });
+
+  it("dopasowuje salę niezależnie od zapisu, tylko gdy jednoznacznie", () => {
+    const rooms = listBookableRooms(createTestDb());
+    for (const query of ["C101", "c101", "c 101", "101c", "101C"]) {
+      expect(findRoom(rooms, query)).toMatchObject({
+        room: { signature: "C101" },
+      });
+    }
+    const missing = findRoom(rooms, "109c");
+    expect("error" in missing && missing.error).toContain("dostępne: C101, C102");
+  });
+});
+
+describe("rozszerzone walidowanie propozycji", () => {
+  const ctxFor = (db: ReturnType<typeof createTestDb>, notes: string[] = []) => ({
+    rooms: listBookableRooms(db),
+    actor: { userId: "u1", role: "LECTURER" as const },
+    now: NOW,
+    notes,
+  });
+  const base = {
+    kind: "create" as const,
+    roomSignature: "c101",
+    date: DAY,
+    start: "18",
+    end: "20",
+    reason: "pasuje",
+  };
+
+  it("poprawia zapis sali i godzin w karcie", () => {
+    const db = createTestDb();
+    const cards = validateProposals(db, [base], ctxFor(db));
+    expect(cards[0]).toMatchObject({
+      roomSignature: "C101",
+      start: "18:00",
+      end: "20:00",
+    });
+  });
+
+  it("zmiana rezerwacji z niedokładną sygnaturą sali", () => {
+    const db = createTestDb();
+    const created = book(db, "room-a", "08:15", "11:30");
+    if (typeof created !== "object" || "length" in created) throw new Error();
+    const cards = validateProposals(
+      db,
+      [
+        {
+          ...base,
+          kind: "modify",
+          roomSignature: "101c",
+          date: "2026-10-29",
+          start: "08:15",
+          end: "11:30",
+          reservationId: created.id,
+        },
+      ],
+      ctxFor(db),
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.previous).toMatchObject({ date: DAY, start: "08:15" });
+  });
+
+  it("podaje powody odrzucenia każdej propozycji", () => {
+    const db = createTestDb();
+    book(db, "room-a", "18:00", "20:00", "u2");
+    const notes: string[] = [];
+    validateProposals(
+      db,
+      [base, { ...base, roomSignature: "109c" }, { ...base, kind: "modify" }],
+      ctxFor(db, notes),
+    );
+    expect(notes).toHaveLength(3);
+    expect(notes[0]).toContain("zajęta");
+    expect(notes[1]).toContain("nie istnieje");
+    expect(notes[2]).toContain("reservationId");
+  });
+
+  it("przepuszcza ciągły blok wielodniowy jako przylegające sloty", () => {
+    const db = createTestDb();
+    const cards = validateProposals(
+      db,
+      [
+        {
+          ...base,
+          kind: "create_series",
+          date: "",
+          start: "",
+          end: "",
+          title: "Blok",
+          slots: [
+            { date: "2026-10-28", start: "18:00", end: "23:59" },
+            { date: "2026-10-29", start: "00:00", end: "23:59" },
+            { date: "2026-10-30", start: "00:00", end: "19:00" },
+          ],
+        },
+      ],
+      ctxFor(db),
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.slots).toHaveLength(3);
+  });
+});
+
+describe("runAssistantQuery - pętla naprawcza", () => {
+  const reply = (payload: unknown) =>
+    new Response(
+      JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }],
+      }),
+      { status: 200 },
+    );
+  const proposal = (roomSignature: string) => ({
+    kind: "create",
+    roomSignature,
+    date: DAY,
+    start: "18:00",
+    end: "20:00",
+    reason: "wolna",
+  });
+  const input = {
+    query: "zarezerwuj losową salę na jutro 18-20",
+    roomId: null,
+    date: DAY,
+    start: "10:00",
+    end: "11:00",
+  };
+
+  it("odsyła modelowi błędy i przyjmuje poprawioną propozycję", async () => {
+    const db = createTestDb();
+    const bodies: { contents: { role: string; parts: { text: string }[] }[] }[] = [];
+    const replies = [
+      { text: "Proponuję", intent: "recommend", proposals: [proposal("losowa")] },
+      { text: "Poprawiono", intent: "recommend", proposals: [proposal("C102")] },
+    ];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return reply(replies[bodies.length - 1]);
+    }) as unknown as typeof fetch;
+
+    const result = await runAssistantQuery(
+      db,
+      { apiKey: "k", model: "m", fetchImpl, now: NOW },
+      { userId: "u1", role: "LECTURER" },
+      input,
+    );
+
+    expect(bodies).toHaveLength(2);
+    const repairTurn = bodies[1]?.contents.at(-1);
+    expect(repairTurn?.role).toBe("user");
+    expect(repairTurn?.parts[0]?.text).toContain("nie istnieje");
+    expect(result.text).toBe("Poprawiono");
+    expect(result.actionCards[0]?.roomSignature).toBe("C102");
+  });
+
+  it("po wyczerpaniu prób zwraca konkretną przyczynę", async () => {
+    const db = createTestDb();
+    let calls = 0;
+    const fetchImpl = (async () => {
+      calls++;
+      return reply({ text: "x", intent: "recommend", proposals: [proposal("109c")] });
+    }) as unknown as typeof fetch;
+
+    const result = await runAssistantQuery(
+      db,
+      { apiKey: "k", model: "m", fetchImpl, now: NOW },
+      { userId: "u1", role: "LECTURER" },
+      input,
+    );
+
+    expect(calls).toBe(3);
+    expect(result.actionCards).toEqual([]);
+    expect(result.text).toContain("nie istnieje");
+  });
+});
+
+describe("runAssistantQuery - student (tylko odczyt)", () => {
+  it("czyści propozycje i dopisuje tryb tylko do odczytu do promptu", async () => {
+    const db = createTestDb();
+    const bodies: { systemInstruction: { parts: { text: string }[] } }[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      text: "Wolna jest C102",
+                      intent: "recommend",
+                      proposals: [
+                        {
+                          kind: "create",
+                          roomSignature: "C102",
+                          date: DAY,
+                          start: "18:00",
+                          end: "20:00",
+                          reason: "wolna",
+                          slots: [],
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+
+    const result = await runAssistantQuery(
+      db,
+      { apiKey: "k", model: "m", fetchImpl, now: NOW },
+      { userId: "s1", role: "STUDENT" },
+      { query: "co jest wolne jutro?", roomId: null, date: DAY, start: "10:00", end: "11:00" },
+    );
+
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]?.systemInstruction.parts[0]?.text).toContain("TRYB TYLKO DO ODCZYTU");
+    expect(result.actionCards).toEqual([]);
+    expect(result.text).toBe("Wolna jest C102");
+  });
+});
+
+describe("zmiana rezerwacji z pominiętymi polami", () => {
+  const ctxFor = (db: ReturnType<typeof createTestDb>, notes: string[] = []) => ({
+    rooms: listBookableRooms(db),
+    actor: { userId: "u1", role: "LECTURER" as const },
+    now: NOW,
+    notes,
+  });
+  const modify = (reservationId: string, extra = {}) => ({
+    kind: "modify" as const,
+    roomSignature: "C101",
+    date: "",
+    start: "",
+    end: "",
+    reason: "przeniesienie",
+    reservationId,
+    ...extra,
+  });
+
+  it("uzupełnia godziny ze starej rezerwacji przy 'tej samej godzinie'", () => {
+    const db = createTestDb();
+    const created = book(db, "room-a", "08:15", "11:30");
+    if (typeof created !== "object" || "length" in created) throw new Error();
+    const cards = validateProposals(
+      db,
+      [modify(created.id, { date: "2026-10-29" })],
+      ctxFor(db),
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({
+      date: "2026-10-29",
+      start: "08:15",
+      end: "11:30",
+    });
+  });
+
+  it("odrzuca zmianę, która nie zmienia terminu, z konkretnym powodem", () => {
+    const db = createTestDb();
+    const created = book(db, "room-a", "08:15", "11:30");
+    if (typeof created !== "object" || "length" in created) throw new Error();
+    const notes: string[] = [];
+    expect(validateProposals(db, [modify(created.id)], ctxFor(db, notes))).toEqual([]);
+    expect(notes[0]).toContain("taki sam jak obecny");
   });
 });

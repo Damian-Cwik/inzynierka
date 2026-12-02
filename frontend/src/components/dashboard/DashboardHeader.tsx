@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { logout } from "@/services/authApi";
+import { canReserve } from "@/lib/roles";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { BUILDINGS } from "@/lib/campus";
 import type { Building, BuildingCode } from "@/types/campus";
@@ -235,6 +236,7 @@ function MobileMenu({
   onFloorChange,
 }: MobileMenuProps) {
   const user = useAuthStore((state) => state.user);
+  const userCanReserve = canReserve(user?.role);
   const handleLogout = useLogout();
 
   useEffect(() => {
@@ -334,17 +336,19 @@ function MobileMenu({
                 Panel admina
               </Link>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenMyReservations?.();
-              }}
-              className="flex w-full items-center gap-3 rounded-2xl bg-[#F7F8FA] px-4 py-3.5 text-sm font-bold text-gray-700 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
-            >
-              <Bookmark className="h-4 w-4" />
-              Moje Rezerwacje
-            </button>
+            {userCanReserve && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenMyReservations?.();
+                }}
+                className="flex w-full items-center gap-3 rounded-2xl bg-[#F7F8FA] px-4 py-3.5 text-sm font-bold text-gray-700 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
+              >
+                <Bookmark className="h-4 w-4" />
+                Moje Rezerwacje
+              </button>
+            )}
             <button
               type="button"
               className="flex w-full items-center gap-3 rounded-2xl bg-[#F7F8FA] px-4 py-3.5 text-sm font-bold text-gray-700 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
@@ -376,6 +380,7 @@ export function DashboardHeader({
   onFloorChange,
 }: DashboardHeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
+  const userCanReserve = useAuthStore((state) => canReserve(state.user?.role));
 
   return (
     <>
@@ -410,14 +415,16 @@ export function DashboardHeader({
         </div>
 
         <div className="hidden items-center justify-end gap-3 min-[1100px]:flex min-[1100px]:w-1/3">
-          <button
-            type="button"
-            onClick={onOpenMyReservations}
-            className="flex items-center gap-2 rounded-full border border-gray-50 bg-white px-5 py-2.5 text-sm font-bold whitespace-nowrap text-gray-600 shadow-[0_4px_20px_rgb(0,0,0,0.03)] transition-all hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
-          >
-            <Bookmark className="h-4 w-4" />
-            Moje Rezerwacje
-          </button>
+          {userCanReserve && (
+            <button
+              type="button"
+              onClick={onOpenMyReservations}
+              className="flex items-center gap-2 rounded-full border border-gray-50 bg-white px-5 py-2.5 text-sm font-bold whitespace-nowrap text-gray-600 shadow-[0_4px_20px_rgb(0,0,0,0.03)] transition-all hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
+            >
+              <Bookmark className="h-4 w-4" />
+              Moje Rezerwacje
+            </button>
+          )}
           <UserMenu />
         </div>
 

@@ -13,7 +13,9 @@ import { formatTime, parseTime, useTimelineBooking } from "@/hooks/useTimelineBo
 import { createBooking } from "@/services/bookingApi";
 import { getTodayIsoDate } from "@/lib/date";
 import { connectRealtime } from "@/lib/realtime";
+import { canReserve } from "@/lib/roles";
 import { getRooms } from "@/services/campusApi";
+import { useAuthStore } from "@/stores/useAuthStore";
 import type { BuildingCode } from "@/types/campus";
 import type { ActionCard, Room, SidebarTab } from "@/types/dashboard";
 
@@ -29,6 +31,7 @@ function DashboardIndex() {
     selectFloor,
     selectLocation,
   } = useCampusSelection();
+  const userCanReserve = useAuthStore((state) => canReserve(state.user?.role));
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIsoDate);
   const [selectedEndDate, setSelectedEndDate] =
     useState<string>(getTodayIsoDate);
@@ -239,6 +242,7 @@ function DashboardIndex() {
               isOverlapping={timeline.isOverlapping}
               isPast={timeline.isPast}
               onReserve={openModal}
+              canReserve={userCanReserve}
             />
           }
           assistantPanel={
@@ -249,6 +253,7 @@ function DashboardIndex() {
               duration={timeline.duration}
               onApplyCreate={handleApplyAiCreate}
               onChanged={silentReload}
+              canReserve={userCanReserve}
             />
           }
         />

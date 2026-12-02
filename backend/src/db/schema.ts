@@ -11,11 +11,12 @@ import {
 import { v7 as uuidv7 } from "uuid";
 
 export const APP_ROLES = {
-  USER: "USER",
+  STUDENT: "STUDENT",
+  LECTURER: "LECTURER",
   ADMIN: "ADMIN",
 } as const;
 
-export const ROLE_NAMES = ["USER", "ADMIN"] as const;
+export const ROLE_NAMES = ["STUDENT", "LECTURER", "ADMIN"] as const;
 
 export type AppRole = (typeof APP_ROLES)[keyof typeof APP_ROLES];
 

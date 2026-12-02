@@ -11,6 +11,8 @@ import {
   primaryButtonClass,
 } from "@/components/admin/ui";
 import { getApiErrorMessage } from "@/lib/apiErrors";
+import { ROLE_BADGE_CLASS, ROLE_LABELS, USER_ROLES } from "@/lib/roles";
+import type { UserRole } from "@/types/auth";
 import { deleteUser, listUsers } from "@/services/usersApi";
 import { useAuthStore } from "@/stores/useAuthStore";
 import type { UserListData, UserListItem } from "@/types/users";
@@ -21,7 +23,7 @@ export const Route = createFileRoute("/admin/users")({
 
 const PAGE_SIZE = 20;
 
-type RoleFilter = "" | "USER" | "ADMIN";
+type RoleFilter = "" | UserRole;
 
 function AdminUsers() {
   const currentUserId = useAuthStore((state) => state.user?.id);
@@ -113,8 +115,11 @@ function AdminUsers() {
           }}
         >
           <option value="">Wszystkie role</option>
-          <option value="USER">Użytkownicy</option>
-          <option value="ADMIN">Administratorzy</option>
+          {USER_ROLES.map((value) => (
+            <option key={value} value={value}>
+              {ROLE_LABELS[value]}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -153,13 +158,9 @@ function AdminUsers() {
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-bold ${
-                        user.role === "ADMIN"
-                          ? "bg-[#E6F0EE] text-[#0F5C4E]"
-                          : "bg-gray-100 text-gray-600"
-                      }`}
+                      className={`rounded-full px-3 py-1 text-xs font-bold ${ROLE_BADGE_CLASS[user.role]}`}
                     >
-                      {user.role === "ADMIN" ? "Admin" : "Użytkownik"}
+                      {ROLE_LABELS[user.role]}
                     </span>
                   </td>
                   <td className="px-4 py-3 font-medium">

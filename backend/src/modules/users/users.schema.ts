@@ -31,7 +31,7 @@ export const userCreateSchema = z.strictObject({
   name: nameSchema,
   email: emailSchema,
   password: passwordSchema,
-  role: appRoleSchema.default("USER"),
+  role: appRoleSchema.default("STUDENT"),
 });
 
 export const userSelfUpdateSchema = z

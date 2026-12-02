@@ -6,7 +6,7 @@ import {
 } from "./reservations.service.js";
 
 const at = (hhmm: string): string => `2026-10-28T${hhmm}:00.000Z`;
-const USER = { userId: "u1", role: "USER" as const };
+const USER = { userId: "u1", role: "LECTURER" as const };
 
 function seed(db: ReturnType<typeof createTestDb>) {
   const created = createReservation(db, {
@@ -82,7 +82,7 @@ describe("updateReservation", () => {
     const input = { roomId: "room-b", startTime: at("12:00"), endTime: at("13:00") };
     expect(updateReservation(db, "nope", input, USER)).toBe("NOT_FOUND");
     expect(
-      updateReservation(db, row.id, input, { userId: "u2", role: "USER" }),
+      updateReservation(db, row.id, input, { userId: "u2", role: "LECTURER" }),
     ).toBe("FORBIDDEN");
     expect(
       updateReservation(db, row.id, input, { userId: "admin", role: "ADMIN" }),

@@ -4,6 +4,7 @@ import * as z from "zod";
 import { db } from "../../db/index.js";
 import { utcToWall } from "../../lib/campusTime.js";
 import { serverError } from "../../lib/responses.js";
+import { requireRole } from "../../middleware/require-role.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import type { AuthEnv } from "../auth/auth.middleware.js";
 import { broadcastRoomsInvalidate } from "../realtime/ws.hub.js";
@@ -37,9 +38,12 @@ const reservations = new Hono<AuthEnv>();
 
 reservations.use("*", requireAuth);
 
-reservations.post("/", zValidator("json", createSchema), (c) => {
+// Student może tylko przeglądać (GET /mine); zapis wymaga wykładowcy lub admina.
+const canReserve = requireRole("LECTURER", "ADMIN");
+
+reservations.post("/", canReserve, zValidator("json", createSchema), (c) => {
   const input = c.req.valid("json");
-  const { sub: userId } = c.get("jwtPayload");
+  const { sub: userId, role } = c.get("jwtPayload");
 
   const endDate = input.endDate ?? input.date;
   const dates = listDatesInRange(input.date, endDate);
@@ -61,11 +65,11 @@ reservations.post("/", zValidator("json", createSchema), (c) => {
 
   const slots: { date: string; startTime: string; endTime: string }[] = [];
   for (const date of dates) {
-    const time = resolveReservationTime({
-      date,
-      start: input.start,
-      end: input.end,
-    });
+    const time = resolveReservationTime(
+      { date, start: input.start, end: input.end },
+      new Date(),
+      role,
+    );
     if (!time.ok) {
       return c.json({ success: false, error: time.reason }, 422);
     }
@@ -145,13 +149,13 @@ const seriesSchema = z.object({
 });
 
 /** Seria terminów w jednej sali (każdy dzień może mieć inne godziny), atomowo. */
-reservations.post("/series", zValidator("json", seriesSchema), (c) => {
+reservations.post("/series", canReserve, zValidator("json", seriesSchema), (c) => {
   const input = c.req.valid("json");
-  const { sub: userId } = c.get("jwtPayload");
+  const { sub: userId, role } = c.get("jwtPayload");
 
   const resolved: { startTime: string; endTime: string }[] = [];
   for (const slot of input.slots) {
-    const time = resolveReservationTime(slot);
+    const time = resolveReservationTime(slot, new Date(), role);
     if (!time.ok) {
       return c.json(
         { success: false, error: `${slot.date}: ${time.reason}` },
@@ -258,15 +262,15 @@ const updateSchema = z.object({
   title: z.string().trim().min(1).max(100).optional(),
 });
 
-reservations.patch("/:id", zValidator("json", updateSchema), (c) => {
+reservations.patch("/:id", canReserve, zValidator("json", updateSchema), (c) => {
   const input = c.req.valid("json");
   const { sub: userId, role } = c.get("jwtPayload");
 
-  const time = resolveReservationTime({
-    date: input.date,
-    start: input.start,
-    end: input.end,
-  });
+  const time = resolveReservationTime(
+    { date: input.date, start: input.start, end: input.end },
+    new Date(),
+    role,
+  );
   if (!time.ok) {
     return c.json({ success: false, error: time.reason }, 422);
   }
@@ -325,7 +329,7 @@ reservations.patch("/:id", zValidator("json", updateSchema), (c) => {
   }
 });
 
-reservations.delete("/:id", (c) => {
+reservations.delete("/:id", canReserve, (c) => {
   const { sub: userId, role } = c.get("jwtPayload");
 
   try {

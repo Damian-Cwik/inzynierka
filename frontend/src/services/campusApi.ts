@@ -8,7 +8,7 @@ import type { BuildingCode, Room } from "@/types/campus";
 import type { Booking } from "@/types/dashboard";
 
 const roomTypeLabels: Record<string, string> = {
-  LECTURE: "Aula",
+  LECTURE: "Sala wykładowa",
   LAB: "Laboratorium",
   EXERCISE: "Sala ćwiczeniowa",
 };

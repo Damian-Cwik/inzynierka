@@ -1,7 +1,5 @@
 const LOCALE = "pl-PL";
 
-export const BOOKING_HORIZON_DAYS = 90;
-
 export const WEEKDAY_LABELS: readonly string[] = [
   "Pn",
   "Wt",

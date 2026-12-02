@@ -1,11 +1,9 @@
 import "dotenv/config";
 import { db } from "../index.js";
-import { APP_ROLES, roles } from "../schema.js";
+import { APP_ROLES } from "../schema.js";
+import { ensureRoles } from "./ensure-roles.js";
 
-const roleRows = Object.values(APP_ROLES).map((name) => ({ name }));
+const { renamedLegacyUser } = await ensureRoles(db);
 
-await db.insert(roles).values(roleRows).onConflictDoNothing({
-  target: roles.name,
-});
-
-console.log(`Zapisano role: ${roleRows.map((role) => role.name).join(", ")}`);
+if (renamedLegacyUser) console.log("Przemianowano rolę USER na STUDENT");
+console.log(`Zapisano role: ${Object.values(APP_ROLES).join(", ")}`);

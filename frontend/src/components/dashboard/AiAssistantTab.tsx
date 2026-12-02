@@ -15,6 +15,8 @@ interface AiAssistantTabProps {
   onApplyCreate: (card: ActionCard) => void;
   /** Po zatwierdzonej zmianie rezerwacji - odświeżenie danych. */
   onChanged: () => void;
+  /** Student: asystent tylko odpowiada, bez kart rezerwacji. */
+  canReserve?: boolean;
 }
 
 const HISTORY_LIMIT = 6;
@@ -32,6 +34,7 @@ export function AiAssistantTab({
   duration,
   onApplyCreate,
   onChanged,
+  canReserve = true,
 }: AiAssistantTabProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
   const [chatInput, setChatInput] = useState<string>("");
@@ -156,7 +159,7 @@ export function AiAssistantTab({
               {msg.text}
             </div>
 
-            {msg.actionCards?.map((card, index) => {
+            {(canReserve ? msg.actionCards : undefined)?.map((card, index) => {
               const key = cardKey(msg.id, index);
               return (
                 <AiActionCard

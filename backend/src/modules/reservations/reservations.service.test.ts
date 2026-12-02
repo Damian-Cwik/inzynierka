@@ -90,14 +90,14 @@ describe("deleteReservation", () => {
 
   it("właściciel może anulować", () => {
     const { db, id } = setup();
-    expect(deleteReservation(db, id, { userId: "u1", role: "USER" })).toBe(
+    expect(deleteReservation(db, id, { userId: "u1", role: "LECTURER" })).toBe(
       "DELETED",
     );
   });
 
   it("inny użytkownik dostaje FORBIDDEN, rezerwacja zostaje", () => {
     const { db, id } = setup();
-    expect(deleteReservation(db, id, { userId: "u2", role: "USER" })).toBe(
+    expect(deleteReservation(db, id, { userId: "u2", role: "LECTURER" })).toBe(
       "FORBIDDEN",
     );
     expect(book(db, "10:00", "11:00", { userId: "u2" })).toBe("SLOT_TAKEN");
@@ -112,7 +112,7 @@ describe("deleteReservation", () => {
 
   it("nieistniejąca rezerwacja -> NOT_FOUND", () => {
     const { db } = setup();
-    expect(deleteReservation(db, "x", { userId: "u1", role: "USER" })).toBe(
+    expect(deleteReservation(db, "x", { userId: "u1", role: "LECTURER" })).toBe(
       "NOT_FOUND",
     );
   });

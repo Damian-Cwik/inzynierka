@@ -59,7 +59,7 @@ export const createUserInputSchema = z.strictObject({
   name: nameInputSchema,
   email: emailInputSchema,
   password: passwordInputSchema,
-  role: userRoleSchema.default("USER"),
+  role: userRoleSchema.default("STUDENT"),
 });
 
 export const updateUserInputSchema = z

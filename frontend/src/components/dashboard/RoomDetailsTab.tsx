@@ -21,6 +21,8 @@ interface RoomDetailsTabProps {
   isOverlapping: boolean;
   isPast: boolean;
   onReserve: () => void;
+  /** Student tylko przegląda - bez przycisku rezerwacji. */
+  canReserve?: boolean;
 }
 
 export function RoomDetailsTab({
@@ -34,6 +36,7 @@ export function RoomDetailsTab({
   isOverlapping,
   isPast,
   onReserve,
+  canReserve = true,
 }: RoomDetailsTabProps) {
   if (!room) {
     return (
@@ -148,19 +151,25 @@ export function RoomDetailsTab({
       </div>
 
       <div className="mt-auto pt-4">
-        <button
-          type="button"
-          disabled={isBlocked}
-          onClick={onReserve}
-          className={`flex w-full items-center justify-between rounded-full px-6 py-4 text-lg font-bold transition-colors sm:px-8 ${
-            isBlocked
-              ? "cursor-not-allowed border border-[#EF4444]/20 bg-[#FFF0E6] text-[#EF4444]"
-              : "bg-[#0F5C4E] text-white shadow-lg shadow-[#0F5C4E]/20 hover:bg-[#0B443A]"
-          }`}
-        >
-          <span>{isBlocked ? blockedLabel : "Zarezerwuj"}</span>
-          <span className="text-sm">{range}</span>
-        </button>
+        {!canReserve ? (
+          <p className="rounded-2xl bg-[#F4F9F8] p-4 text-center text-xs font-bold text-[#0F5C4E]">
+            Rezerwacje mogą tworzyć wykładowcy i administratorzy.
+          </p>
+        ) : (
+          <button
+            type="button"
+            disabled={isBlocked}
+            onClick={onReserve}
+            className={`flex w-full items-center justify-between rounded-full px-6 py-4 text-lg font-bold transition-colors sm:px-8 ${
+              isBlocked
+                ? "cursor-not-allowed border border-[#EF4444]/20 bg-[#FFF0E6] text-[#EF4444]"
+                : "bg-[#0F5C4E] text-white shadow-lg shadow-[#0F5C4E]/20 hover:bg-[#0B443A]"
+            }`}
+          >
+            <span>{isBlocked ? blockedLabel : "Zarezerwuj"}</span>
+            <span className="text-sm">{range}</span>
+          </button>
+        )}
       </div>
     </div>
   );

@@ -3,12 +3,13 @@ import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { MonthCalendar } from "@/components/dashboard/MonthCalendar";
 import {
-  BOOKING_HORIZON_DAYS,
   addDays,
   formatDateRangeLabel,
   formatDateRangeLong,
   getTodayIsoDate,
 } from "@/lib/date";
+import { maxBookingDate } from "@/lib/roles";
+import { useAuthStore } from "@/stores/useAuthStore";
 
 interface DatePickerProps {
   /** Data początkowa zakresu (YYYY-MM-DD). */
@@ -26,7 +27,8 @@ export function DatePicker({ value, endValue, onChange }: DatePickerProps) {
   const [isAwaitingEnd, setIsAwaitingEnd] = useState<boolean>(false);
 
   const today = getTodayIsoDate();
-  const maxDate = addDays(today, BOOKING_HORIZON_DAYS);
+  const role = useAuthStore((state) => state.user?.role);
+  const maxDate = maxBookingDate(role, today);
 
   useEffect(() => {
     if (!isOpen) {

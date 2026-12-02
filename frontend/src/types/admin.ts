@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { userRoleSchema } from "./auth";
 
 export const adminReservationSchema = z.object({
   id: z.string(),
@@ -56,7 +57,7 @@ export const adminStatsResponseSchema = z.object({
         id: z.string(),
         name: z.string(),
         email: z.string(),
-        role: z.enum(["USER", "ADMIN"]),
+        role: userRoleSchema,
         createdAt: z.string(),
       }),
     ),

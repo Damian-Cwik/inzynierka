@@ -29,7 +29,7 @@ CREATE TABLE reservations (
 );
 `;
 
-/** Baza w pamięci z minimalnym zestawem danych: 2 użytkowników, sala + placeholder. */
+/** Baza w pamięci z minimalnym zestawem danych: 2 wykładowców, studenta i admina, sala + placeholder. */
 export function createTestDb(): AppDatabase {
   const sqlite = new Database(":memory:");
   sqlite.pragma("foreign_keys = ON");
@@ -37,10 +37,11 @@ export function createTestDb(): AppDatabase {
 
   const now = new Date().toISOString();
   sqlite.exec(`
-    INSERT INTO roles (id, name) VALUES ('role-user', 'USER'), ('role-admin', 'ADMIN');
+    INSERT INTO roles (id, name) VALUES ('role-student', 'STUDENT'), ('role-lecturer', 'LECTURER'), ('role-admin', 'ADMIN');
     INSERT INTO users (id, name, email, password, role_id, created_at) VALUES
-      ('u1', 'Ala', 'ala@test.pl', 'x', 'role-user', '${now}'),
-      ('u2', 'Olek', 'olek@test.pl', 'x', 'role-user', '${now}'),
+      ('u1', 'Ala', 'ala@test.pl', 'x', 'role-lecturer', '${now}'),
+      ('u2', 'Olek', 'olek@test.pl', 'x', 'role-lecturer', '${now}'),
+      ('s1', 'Stasia', 'stasia@test.pl', 'x', 'role-student', '${now}'),
       ('admin', 'Admin', 'admin@test.pl', 'x', 'role-admin', '${now}');
     INSERT INTO buildings (id, code, name) VALUES ('building-c', 'C', 'Budynek C');
     INSERT INTO floors (id, building_id, level) VALUES ('floor-c-1', 'building-c', 1);
