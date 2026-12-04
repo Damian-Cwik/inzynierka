@@ -28,8 +28,24 @@ describe('buildCampusRows', () => {
     expect(rows.find((r) => r.roomType === 'EXERCISE')?.name).toBe('Sala ćwiczeń');
   });
 
-  it('other floors are placeholders', () => {
-    for (const id of ['floor-c-3', 'floor-d-0', 'floor-d-1']) {
+  it('C3 has 7 bookable rooms with the expected signatures and types', () => {
+    const rows = onFloor('floor-c-3');
+    expect(rows.map((r) => r.signature)).toEqual([
+      'C301/302',
+      'C304/306',
+      'C303',
+      'C309',
+      'C310',
+      'C312',
+      'C313',
+    ]);
+    expect(rows.every((r) => !r.isPlaceholder)).toBe(true);
+    expect(rows.filter((r) => r.roomType === 'LECTURE')).toHaveLength(2);
+    expect(rows.filter((r) => r.roomType === 'EXERCISE')).toHaveLength(5);
+  });
+
+  it('building D floors are placeholders', () => {
+    for (const id of ['floor-d-0', 'floor-d-1']) {
       const rows = onFloor(id);
       expect(rows).toHaveLength(6);
       expect(rows.every((r) => r.isPlaceholder)).toBe(true);

@@ -42,13 +42,24 @@ const C2_TEMPLATES: readonly RoomTemplate[] = [
   { svgId: 'slot-7', numbers: [13], name: 'Sala ćwiczeń', roomType: ROOM_TYPES.EXERCISE },
 ];
 
+const C3_TEMPLATES: readonly RoomTemplate[] = [
+  { svgId: 'slot-1', numbers: [1, 2], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
+  { svgId: 'slot-2', numbers: [4, 6], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
+  { svgId: 'slot-3', numbers: [3], name: 'Sala ćwiczeń', roomType: ROOM_TYPES.EXERCISE },
+  { svgId: 'slot-4', numbers: [9], name: 'Sala ćwiczeń', roomType: ROOM_TYPES.EXERCISE },
+  { svgId: 'slot-5', numbers: [10], name: 'Sala ćwiczeń', roomType: ROOM_TYPES.EXERCISE },
+  { svgId: 'slot-6', numbers: [12], name: 'Sala ćwiczeń', roomType: ROOM_TYPES.EXERCISE },
+  { svgId: 'slot-7', numbers: [13], name: 'Sala ćwiczeń', roomType: ROOM_TYPES.EXERCISE },
+];
+
 export const ROOM_TEMPLATES_BY_FLOOR: Readonly<Record<string, readonly RoomTemplate[]>> = {
   'C-1': DEFAULT_TEMPLATES,
   'C-2': C2_TEMPLATES,
+  'C-3': C3_TEMPLATES,
 };
 
 /** Piętra z własnym rzutem, na których sale są rezerwowalne. */
-const BOOKABLE_FLOORS = new Set(['C-1', 'C-2']);
+export const BOOKABLE_FLOORS = new Set(['C-1', 'C-2', 'C-3']);
 
 export const floorId = (code: BuildingCode, level: number): string =>
   `floor-${code.toLowerCase()}-${level}`;

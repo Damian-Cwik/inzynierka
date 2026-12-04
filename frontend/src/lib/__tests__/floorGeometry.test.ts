@@ -48,7 +48,9 @@ describe("floorGeometry", () => {
 
   it("falls back to the C-1 plan for floors without their own plan", () => {
     expect(getFloorPlan("C", 2)).toBe(FLOOR_PLANS["C-2"]);
-    expect(getFloorPlan("C", 3)).toBe(FLOOR_PLANS["C-1"]);
+    expect(getFloorPlan("C", 3)).toBe(FLOOR_PLANS["C-3"]);
+    expect(Object.keys(FLOOR_PLANS["C-3"]!.shapes)).toHaveLength(7);
+    expect(FLOOR_PLANS["C-3"]!.viewBox).toEqual({ width: 2670, height: 1310 });
     expect(getFloorPlan("D", 0)).toBe(FLOOR_PLANS["C-1"]);
     expect(hasOwnFloorPlan("C", 2)).toBe(true);
     expect(hasOwnFloorPlan("D", 1)).toBe(false);

@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../index.js';
 import { buildings, floors, rooms } from '../schema.js';
 import { buildCampusRows, floorId } from './campus-data.js';
@@ -10,12 +10,12 @@ const { buildingRows, floorRows, roomRows } = buildCampusRows();
 await db.insert(buildings).values(buildingRows).onConflictDoNothing({ target: buildings.id });
 await db.insert(floors).values(floorRows).onConflictDoNothing({ target: floors.id });
 
-// Stare placeholdery piętra C2 (inne sygnatury/sloty) kolidowałyby z unikalnością `signature`.
-// Placeholdery nie mają rezerwacji, więc usunięcie jest bezpieczne; ponowne uruchomienie
-// nie rusza już rezerwowalnych sal.
+// Stare placeholdery pięter C2 i C3 (inne sygnatury/sloty) kolidowałyby z unikalnością
+// `signature`. Placeholdery nie mają rezerwacji, więc usunięcie jest bezpieczne; ponowne
+// uruchomienie nie rusza już rezerwowalnych sal.
 await db
   .delete(rooms)
-  .where(and(eq(rooms.floorId, floorId('C', 2)), eq(rooms.isPlaceholder, true)));
+  .where(and(inArray(rooms.floorId, [floorId('C', 2), floorId('C', 3)]), eq(rooms.isPlaceholder, true)));
 
 await db
   .insert(rooms)

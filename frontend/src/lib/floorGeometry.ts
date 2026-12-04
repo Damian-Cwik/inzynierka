@@ -1,5 +1,6 @@
 import floorC1Url from "@/assets/budynek-c-pietro-1.png";
 import floorC2Url from "@/assets/budynek-c-pietro-2.png";
+import floorC3Url from "@/assets/budynek-c-pietro-3.png";
 import type { RoomShape } from "@/types/campus";
 
 export interface FloorPlanDefinition {
@@ -53,9 +54,31 @@ const FLOOR_C2: FloorPlanDefinition = {
   },
 };
 
+const FLOOR_C3: FloorPlanDefinition = {
+  imageUrl: floorC3Url,
+  viewBox: { width: 2670, height: 1310 },
+  shapes: {
+    "slot-1": { kind: "rect", x: 256, y: 66, width: 792, height: 541 },
+    "slot-2": { kind: "rect", x: 1055, y: 71, width: 567, height: 536 },
+    "slot-3": { kind: "rect", x: 857, y: 784, width: 385, height: 413 },
+    "slot-4": {
+      kind: "polygon",
+      points: "1730,1253 1834,1237 1902,1223 1895,784 1645,784 1647,1260",
+    },
+    "slot-5": { kind: "rect", x: 1907, y: 781, width: 243, height: 399 },
+    "slot-6": { kind: "rect", x: 2157, y: 73, width: 453, height: 446 },
+    "slot-7": {
+      kind: "polygon",
+      points:
+        "2158,782 2610,779 2610,1166 2414,1171 2419,1133 2393,1133 2395,1171 2398,1237 2296,1234 2232,1227 2169,1213",
+    },
+  },
+};
+
 export const FLOOR_PLANS: Record<string, FloorPlanDefinition> = {
   "C-1": FLOOR_C1,
   "C-2": FLOOR_C2,
+  "C-3": FLOOR_C3,
 };
 
 export const floorPlanKey = (code: string, level: number): string =>
