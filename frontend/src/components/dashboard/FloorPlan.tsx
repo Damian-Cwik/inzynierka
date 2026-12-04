@@ -1,14 +1,20 @@
 import { useState } from "react";
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
-import floorPlanUrl from "@/assets/budynek-c-pietro-1.png";
 import { floorLabel } from "@/lib/campus";
-import { FLOOR_PLAN_VIEWBOX, getShapeCenter } from "@/lib/floorGeometry";
+import {
+  REFERENCE_VIEWBOX_WIDTH,
+  getFloorPlan,
+  getShapeCenter,
+  hasOwnFloorPlan,
+} from "@/lib/floorGeometry";
 import { cn } from "@/lib/utils";
-import type { Room, RoomShape } from "@/types/campus";
+import type { BuildingCode, Room, RoomShape } from "@/types/campus";
 import type { RoomStatus } from "@/types/dashboard";
 
 interface FloorPlanProps {
+  buildingCode: BuildingCode;
+  floor: number;
   rooms: Room[];
   selectedRoomId: string | null;
   isLoading: boolean;
@@ -51,9 +57,11 @@ const STATUS_SHAPE: Record<RoomStatus, string> = {
 function ShapeElement({
   shape,
   className,
+  strokeWidth,
 }: {
   shape: RoomShape;
   className: string;
+  strokeWidth: number;
 }) {
   return shape.kind === "rect" ? (
     <rect
@@ -62,14 +70,21 @@ function ShapeElement({
       width={shape.width}
       height={shape.height}
       rx="8"
+      strokeWidth={strokeWidth}
       className={className}
     />
   ) : (
-    <polygon points={shape.points} className={className} />
+    <polygon
+      points={shape.points}
+      strokeWidth={strokeWidth}
+      className={className}
+    />
   );
 }
 
 export function FloorPlan({
+  buildingCode,
+  floor,
   rooms,
   selectedRoomId,
   isLoading,
@@ -81,7 +96,12 @@ export function FloorPlan({
   const [zoom, setZoom] = useState<number>(1);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
-  const isPlaceholder = rooms.some((r) => r.isPlaceholder);
+  const plan = getFloorPlan(buildingCode, floor);
+  const { viewBox } = plan;
+  // Obrysy i etykiety są w jednostkach viewBoxu, więc skalujemy je względem rzutu C-1.
+  const unit = viewBox.width / REFERENCE_VIEWBOX_WIDTH;
+  const isPlaceholder =
+    !hasOwnFloorPlan(buildingCode, floor) && rooms.some((r) => r.isPlaceholder);
 
   const moveTooltip = (e: ReactPointerEvent<SVGGElement>, room: Room): void => {
     if (e.pointerType === "touch") return;
@@ -110,6 +130,10 @@ export function FloorPlan({
           <span className="flex items-center gap-2 text-sm font-semibold text-gray-700">
             <span className="h-3 w-3 rounded-full bg-[#EF4444] shadow-sm"></span>{" "}
             Zajęta
+          </span>
+          <span className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+            <span className="h-3 w-3 rounded-full border-2 border-[#2563EB] bg-white shadow-sm"></span>{" "}
+            Wybrana
           </span>
         </div>
 
@@ -166,7 +190,7 @@ export function FloorPlan({
           </div>
         ) : (
           <svg
-            viewBox={`0 0 ${FLOOR_PLAN_VIEWBOX.width} ${FLOOR_PLAN_VIEWBOX.height}`}
+            viewBox={`0 0 ${viewBox.width} ${viewBox.height}`}
             preserveAspectRatio="xMidYMid meet"
             role="group"
             aria-label="Rzut kondygnacji"
@@ -177,9 +201,9 @@ export function FloorPlan({
             }}
           >
             <image
-              href={floorPlanUrl}
-              width={FLOOR_PLAN_VIEWBOX.width}
-              height={FLOOR_PLAN_VIEWBOX.height}
+              href={plan.imageUrl}
+              width={viewBox.width}
+              height={viewBox.height}
               aria-hidden="true"
             />
 
@@ -193,6 +217,7 @@ export function FloorPlan({
                   key={room.id}
                   role="button"
                   tabIndex={0}
+                  className="group outline-none"
                   aria-label={`${room.signature}, ${room.name}, ${STATUS_LABEL[status]}`}
                   aria-pressed={isSelected}
                   onClick={() => onSelectRoom(room)}
@@ -203,10 +228,11 @@ export function FloorPlan({
                 >
                   <ShapeElement
                     shape={room.shape}
+                    strokeWidth={(isSelected ? 8 : 4) * unit}
                     className={cn(
-                      "cursor-pointer stroke-[4px] transition-colors duration-200",
+                      "cursor-pointer transition-colors duration-200 group-focus-visible:!stroke-[#2563EB]",
                       STATUS_SHAPE[status],
-                      isSelected && "stroke-[#0F5C4E] stroke-[10px]",
+                      isSelected && "!stroke-[#2563EB]",
                     )}
                   />
                   <text
@@ -214,7 +240,9 @@ export function FloorPlan({
                     y={center.y}
                     textAnchor="middle"
                     dominantBaseline="middle"
-                    className="pointer-events-none fill-gray-900 stroke-white stroke-[8px] text-[34px] font-bold [paint-order:stroke]"
+                    strokeWidth={8 * unit}
+                    style={{ fontSize: 34 * unit }}
+                    className="pointer-events-none fill-gray-900 stroke-white font-bold [paint-order:stroke]"
                   >
                     {room.signature}
                   </text>

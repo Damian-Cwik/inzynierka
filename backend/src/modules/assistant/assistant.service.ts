@@ -31,7 +31,7 @@ const MAX_REPAIRS = 2;
 export const ROOM_TYPE_LABELS: Record<string, string> = {
   LECTURE: "Sala wykładowa",
   LAB: "Laboratorium",
-  EXERCISE: "Sala ćwiczeniowa",
+  EXERCISE: "Sala ćwiczeń",
 };
 
 const SYSTEM_PROMPT = `Jesteś asystentem systemu rezerwacji sal na kampusie uczelni (budynki C i D). Odpowiadasz po polsku, krótko i konkretnie.

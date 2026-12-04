@@ -193,6 +193,8 @@ function DashboardIndex() {
       <div className="flex flex-1 flex-col gap-4 px-4 pb-4 lg:min-h-0 lg:flex-row lg:overflow-hidden">
         <main className="flex flex-col overflow-hidden rounded-[2rem] bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] lg:min-w-0 lg:flex-1">
           <FloorPlan
+            buildingCode={building.code}
+            floor={activeFloor}
             rooms={rooms}
             selectedRoomId={selectedRoom?.id ?? null}
             isLoading={isLoading}

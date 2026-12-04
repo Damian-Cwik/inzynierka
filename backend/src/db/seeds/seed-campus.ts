@@ -1,76 +1,35 @@
 import 'dotenv/config';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '../index.js';
-import { buildings, floors, rooms, ROOM_TYPES } from '../schema.js';
-import type { RoomType } from '../schema.js';
+import { buildings, floors, rooms } from '../schema.js';
+import { buildCampusRows, floorId } from './campus-data.js';
 
-type BuildingCode = 'C' | 'D';
-
-interface BuildingSeed {
-  id: string;
-  code: BuildingCode;
-  name: string;
-  levels: readonly number[];
-}
-
-interface RoomTemplate {
-  svgId: string;
-  numbers: readonly number[];
-  name: string;
-  roomType: RoomType;
-}
-
-const BUILDING_SEEDS: readonly BuildingSeed[] = [
-  { id: 'building-c', code: 'C', name: 'Budynek C', levels: [1, 2, 3] },
-  { id: 'building-d', code: 'D', name: 'Budynek D', levels: [0, 1] },
-];
-
-
-const ROOM_TEMPLATES: readonly RoomTemplate[] = [
-  { svgId: 'slot-1', numbers: [1, 2], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
-  { svgId: 'slot-2', numbers: [6], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
-  { svgId: 'slot-3', numbers: [5], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
-  { svgId: 'slot-4', numbers: [9], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
-  { svgId: 'slot-5', numbers: [11], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
-  { svgId: 'slot-6', numbers: [12], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
-];
-
-const floorId = (code: BuildingCode, level: number): string =>
-  `floor-${code.toLowerCase()}-${level}`;
-
-const roomId = (code: BuildingCode, level: number, svgId: string): string =>
-  `room-${code.toLowerCase()}-${level}-${svgId}`;
-
-const signatureOf = (code: BuildingCode, level: number, numbers: readonly number[]): string =>
-  `${code}${numbers.map((n) => `${level}${String(n).padStart(2, '0')}`).join('/')}`;
-
-const buildingRows = BUILDING_SEEDS.map(({ id, code, name }) => ({ id, code, name }));
-
-const floorRows = BUILDING_SEEDS.flatMap((building) =>
-  building.levels.map((level) => ({
-    id: floorId(building.code, level),
-    buildingId: building.id,
-    level,
-  })),
-);
-
-const roomRows = BUILDING_SEEDS.flatMap((building) =>
-  building.levels.flatMap((level) =>
-    ROOM_TEMPLATES.map((tpl) => ({
-      id: roomId(building.code, level, tpl.svgId),
-      floorId: floorId(building.code, level),
-      signature: signatureOf(building.code, level, tpl.numbers),
-      name: tpl.name,
-      roomType: tpl.roomType,
-      svgId: tpl.svgId,
-      isPlaceholder: !(building.code === 'C' && level === 1),
-    })),
-  ),
-);
+const { buildingRows, floorRows, roomRows } = buildCampusRows();
 
 // Kolejność ma znaczenie: buildings -> floors -> rooms (klucze obce).
 await db.insert(buildings).values(buildingRows).onConflictDoNothing({ target: buildings.id });
 await db.insert(floors).values(floorRows).onConflictDoNothing({ target: floors.id });
-await db.insert(rooms).values(roomRows).onConflictDoNothing({ target: rooms.id });
+
+// Stare placeholdery piętra C2 (inne sygnatury/sloty) kolidowałyby z unikalnością `signature`.
+// Placeholdery nie mają rezerwacji, więc usunięcie jest bezpieczne; ponowne uruchomienie
+// nie rusza już rezerwowalnych sal.
+await db
+  .delete(rooms)
+  .where(and(eq(rooms.floorId, floorId('C', 2)), eq(rooms.isPlaceholder, true)));
+
+await db
+  .insert(rooms)
+  .values(roomRows)
+  .onConflictDoUpdate({
+    target: rooms.id,
+    set: {
+      signature: sql`excluded.signature`,
+      name: sql`excluded.name`,
+      roomType: sql`excluded.room_type`,
+      svgId: sql`excluded.svg_id`,
+      isPlaceholder: sql`excluded.is_placeholder`,
+    },
+  });
 
 console.log(
   `Zapisano budynki: ${buildingRows.length}, piętra: ${floorRows.length}, sale: ${roomRows.length}`,

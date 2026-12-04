@@ -2,15 +2,14 @@ import * as z from "zod";
 import { api } from "@/lib/api";
 import { getApiErrorMessage } from "@/lib/apiErrors";
 import { utcToWall } from "@/lib/campusTime";
-import { ROOM_SHAPES } from "@/lib/floorGeometry";
-import type { SvgSlotId } from "@/lib/floorGeometry";
+import { getFloorPlan } from "@/lib/floorGeometry";
 import type { BuildingCode, Room } from "@/types/campus";
 import type { Booking } from "@/types/dashboard";
 
 const roomTypeLabels: Record<string, string> = {
   LECTURE: "Sala wykładowa",
   LAB: "Laboratorium",
-  EXERCISE: "Sala ćwiczeniowa",
+  EXERCISE: "Sala ćwiczeń",
 };
 
 const roomsResponseSchema = z.object({
@@ -41,8 +40,6 @@ const BUILDING_IDS: Record<BuildingCode, string> = {
   C: "building-c",
   D: "building-d",
 };
-
-const isSlotId = (value: string): value is SvgSlotId => value in ROOM_SHAPES;
 
 /** Rezerwacje przychodzą jako UTC; w UI zawsze pokazujemy czas kampusu (Warszawa). */
 function toBooking(reservation: {
@@ -79,8 +76,11 @@ export async function getRooms(
 
   const parsed = roomsResponseSchema.parse(payload);
 
+  const { shapes } = getFloorPlan(code, floor);
+
   return parsed.data.rooms.flatMap((room): Room[] => {
-    if (!isSlotId(room.svgId)) return [];
+    const shape = shapes[room.svgId];
+    if (!shape) return [];
     return [
       {
         id: room.id,
@@ -91,7 +91,7 @@ export async function getRooms(
         name: room.name,
         roomType: roomTypeLabels[room.roomType] ?? room.roomType,
         svgId: room.svgId,
-        shape: ROOM_SHAPES[room.svgId],
+        shape,
         bookings: room.reservations.map(toBooking),
         isPlaceholder: room.isPlaceholder,
       },
