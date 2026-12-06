@@ -22,14 +22,19 @@ function seed(db: ReturnType<typeof createTestDb>) {
 
 describe("updateReservation", () => {
   it("zmienia termin i salę, zachowując tytuł", () => {
+    // Arrange
     const db = createTestDb();
     const row = seed(db);
+
+    // Act
     const result = updateReservation(
       db,
       row.id,
       { roomId: "room-b", startTime: at("12:00"), endTime: at("13:00") },
       USER,
     );
+
+    // Assert
     expect(result).toMatchObject({
       roomId: "room-b",
       startTime: at("12:00"),
@@ -38,18 +43,24 @@ describe("updateReservation", () => {
   });
 
   it("pozwala przesunąć rezerwację na nakładający się własny przedział", () => {
+    // Arrange
     const db = createTestDb();
     const row = seed(db);
+
+    // Act
     const result = updateReservation(
       db,
       row.id,
       { roomId: "room-a", startTime: at("10:30"), endTime: at("11:30") },
       USER,
     );
+
+    // Assert
     expect(typeof result).toBe("object");
   });
 
   it("przy kolizji zwraca SLOT_TAKEN i nie zmienia rezerwacji", () => {
+    // Arrange
     const db = createTestDb();
     const row = seed(db);
     createReservation(db, {
@@ -59,39 +70,60 @@ describe("updateReservation", () => {
       endTime: at("13:00"),
       title: "Cudza",
     });
-    expect(
-      updateReservation(
-        db,
-        row.id,
-        { roomId: "room-b", startTime: at("12:30"), endTime: at("13:30") },
-        USER,
-      ),
-    ).toBe("SLOT_TAKEN");
-    const again = updateReservation(
+
+    // Act
+    const collision = updateReservation(
+      db,
+      row.id,
+      { roomId: "room-b", startTime: at("12:30"), endTime: at("13:30") },
+      USER,
+    );
+    const original = updateReservation(
       db,
       row.id,
       { roomId: "room-a", startTime: at("10:00"), endTime: at("11:00") },
       USER,
     );
-    expect(typeof again).toBe("object");
+
+    // Assert
+    expect(collision).toBe("SLOT_TAKEN");
+    expect(typeof original).toBe("object");
   });
 
   it("sprawdza istnienie, uprawnienia i dostępność sali", () => {
+    // Arrange
     const db = createTestDb();
     const row = seed(db);
     const input = { roomId: "room-b", startTime: at("12:00"), endTime: at("13:00") };
-    expect(updateReservation(db, "nope", input, USER)).toBe("NOT_FOUND");
-    expect(
-      updateReservation(db, row.id, input, { userId: "u2", role: "LECTURER" }),
-    ).toBe("FORBIDDEN");
-    expect(
-      updateReservation(db, row.id, input, { userId: "admin", role: "ADMIN" }),
-    ).toMatchObject({ roomId: "room-b" });
-    expect(
-      updateReservation(db, row.id, { ...input, roomId: "room-p" }, USER),
-    ).toBe("ROOM_NOT_BOOKABLE");
-    expect(
-      updateReservation(db, row.id, { ...input, roomId: "x" }, USER),
-    ).toBe("ROOM_NOT_FOUND");
+
+    // Act
+    const missing = updateReservation(db, "nope", input, USER);
+    const forbidden = updateReservation(db, row.id, input, {
+      userId: "u2",
+      role: "LECTURER",
+    });
+    const byAdmin = updateReservation(db, row.id, input, {
+      userId: "admin",
+      role: "ADMIN",
+    });
+    const placeholder = updateReservation(
+      db,
+      row.id,
+      { ...input, roomId: "room-p" },
+      USER,
+    );
+    const unknownRoom = updateReservation(
+      db,
+      row.id,
+      { ...input, roomId: "x" },
+      USER,
+    );
+
+    // Assert
+    expect(missing).toBe("NOT_FOUND");
+    expect(forbidden).toBe("FORBIDDEN");
+    expect(byAdmin).toMatchObject({ roomId: "room-b" });
+    expect(placeholder).toBe("ROOM_NOT_BOOKABLE");
+    expect(unknownRoom).toBe("ROOM_NOT_FOUND");
   });
 });

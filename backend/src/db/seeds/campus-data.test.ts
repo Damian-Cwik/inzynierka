@@ -6,13 +6,25 @@ describe('buildCampusRows', () => {
   const onFloor = (id: string) => roomRows.filter((r) => r.floorId === id);
 
   it('C1 keeps 6 bookable rooms', () => {
-    const rows = onFloor('floor-c-1');
+    // Arrange
+    const floorId = 'floor-c-1';
+
+    // Act
+    const rows = onFloor(floorId);
+
+    // Assert
     expect(rows).toHaveLength(6);
     expect(rows.every((r) => !r.isPlaceholder)).toBe(true);
   });
 
   it('C2 has 7 bookable rooms with the expected signatures and types', () => {
-    const rows = onFloor('floor-c-2');
+    // Arrange
+    const floorId = 'floor-c-2';
+
+    // Act
+    const rows = onFloor(floorId);
+
+    // Assert
     expect(rows.map((r) => r.signature)).toEqual([
       'C201/202',
       'C204/206',
@@ -29,7 +41,13 @@ describe('buildCampusRows', () => {
   });
 
   it('C3 has 7 bookable rooms with the expected signatures and types', () => {
-    const rows = onFloor('floor-c-3');
+    // Arrange
+    const floorId = 'floor-c-3';
+
+    // Act
+    const rows = onFloor(floorId);
+
+    // Assert
     expect(rows.map((r) => r.signature)).toEqual([
       'C301/302',
       'C304/306',
@@ -45,15 +63,29 @@ describe('buildCampusRows', () => {
   });
 
   it('building D floors are placeholders', () => {
-    for (const id of ['floor-d-0', 'floor-d-1']) {
-      const rows = onFloor(id);
+    // Arrange
+    const floorIds = ['floor-d-0', 'floor-d-1'];
+
+    // Act
+    const floors = floorIds.map(onFloor);
+
+    // Assert
+    for (const rows of floors) {
       expect(rows).toHaveLength(6);
       expect(rows.every((r) => r.isPlaceholder)).toBe(true);
     }
   });
 
   it('signatures and ids are unique', () => {
-    expect(new Set(roomRows.map((r) => r.signature)).size).toBe(roomRows.length);
-    expect(new Set(roomRows.map((r) => r.id)).size).toBe(roomRows.length);
+    // Arrange
+    const total = roomRows.length;
+
+    // Act
+    const uniqueSignatures = new Set(roomRows.map((r) => r.signature)).size;
+    const uniqueIds = new Set(roomRows.map((r) => r.id)).size;
+
+    // Assert
+    expect(uniqueSignatures).toBe(total);
+    expect(uniqueIds).toBe(total);
   });
 });

@@ -11,7 +11,8 @@
     "db:seed-admin": "tsx --env-file=.env src/db/seeds/seed-admin.ts",
     "db:clean": "tsx --env-file=.env src/db/seeds/clean-db.ts",
     "db:seed": "pnpm db:seed-roles && pnpm db:seed-campus && pnpm db:seed-admin",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.1",
@@ -30,6 +31,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.4.0",
+    "@vitest/coverage-v8": "5.0.5",
     "drizzle-kit": "1.0.0-rc.4",
     "prettier": "3.9.6",
     "tsx": "^4.23.13",

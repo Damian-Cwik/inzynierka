@@ -28,37 +28,62 @@ function bounds(shape: (typeof FLOOR_PLANS)[string]["shapes"][string]) {
 
 describe("floorGeometry", () => {
   it("every plan has an image, viewBox and shapes inside the viewBox", () => {
-    for (const plan of Object.values(FLOOR_PLANS)) {
+    // Arrange
+    const plans = Object.values(FLOOR_PLANS);
+
+    // Act
+    const shapeBounds = plans.map((plan) =>
+      Object.values(plan.shapes).map(bounds),
+    );
+
+    // Assert
+    plans.forEach((plan, index) => {
       expect(plan.imageUrl).toBeTruthy();
-      for (const shape of Object.values(plan.shapes)) {
-        const b = bounds(shape);
+      for (const b of shapeBounds[index] ?? []) {
         expect(b.minX).toBeGreaterThanOrEqual(0);
         expect(b.minY).toBeGreaterThanOrEqual(0);
         expect(b.maxX).toBeLessThanOrEqual(plan.viewBox.width);
         expect(b.maxY).toBeLessThanOrEqual(plan.viewBox.height);
       }
-    }
+    });
   });
 
   it("C-1 has 6 slots and C-2 has 7 slots with a 2660x1230 viewBox", () => {
-    expect(Object.keys(FLOOR_PLANS["C-1"]!.shapes)).toHaveLength(6);
-    expect(Object.keys(FLOOR_PLANS["C-2"]!.shapes)).toHaveLength(7);
-    expect(FLOOR_PLANS["C-2"]!.viewBox).toEqual({ width: 2660, height: 1230 });
+    // Act
+    const c1Slots = Object.keys(FLOOR_PLANS["C-1"]!.shapes);
+    const c2Slots = Object.keys(FLOOR_PLANS["C-2"]!.shapes);
+    const c2ViewBox = FLOOR_PLANS["C-2"]!.viewBox;
+
+    // Assert
+    expect(c1Slots).toHaveLength(6);
+    expect(c2Slots).toHaveLength(7);
+    expect(c2ViewBox).toEqual({ width: 2660, height: 1230 });
   });
 
   it("falls back to the C-1 plan for floors without their own plan", () => {
-    expect(getFloorPlan("C", 2)).toBe(FLOOR_PLANS["C-2"]);
-    expect(getFloorPlan("C", 3)).toBe(FLOOR_PLANS["C-3"]);
+    // Act
+    const c2Plan = getFloorPlan("C", 2);
+    const c3Plan = getFloorPlan("C", 3);
+    const dPlan = getFloorPlan("D", 0);
+
+    // Assert
+    expect(c2Plan).toBe(FLOOR_PLANS["C-2"]);
+    expect(c3Plan).toBe(FLOOR_PLANS["C-3"]);
     expect(Object.keys(FLOOR_PLANS["C-3"]!.shapes)).toHaveLength(7);
     expect(FLOOR_PLANS["C-3"]!.viewBox).toEqual({ width: 2670, height: 1310 });
-    expect(getFloorPlan("D", 0)).toBe(FLOOR_PLANS["C-1"]);
+    expect(dPlan).toBe(FLOOR_PLANS["C-1"]);
     expect(hasOwnFloorPlan("C", 2)).toBe(true);
     expect(hasOwnFloorPlan("D", 1)).toBe(false);
   });
 
   it("computes the center of a rect shape", () => {
-    expect(
-      getShapeCenter({ kind: "rect", x: 10, y: 20, width: 100, height: 50 }),
-    ).toEqual({ x: 60, y: 45 });
+    // Arrange
+    const shape = { kind: "rect", x: 10, y: 20, width: 100, height: 50 } as const;
+
+    // Act
+    const center = getShapeCenter(shape);
+
+    // Assert
+    expect(center).toEqual({ x: 60, y: 45 });
   });
 });

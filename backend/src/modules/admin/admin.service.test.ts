@@ -37,7 +37,13 @@ beforeEach(() => {
 
 describe("listAdminReservations", () => {
   it("zwraca rezerwacje wszystkich użytkowników, najnowsze pierwsze", () => {
-    const result = listAdminReservations(db, query());
+    // Arrange
+    const params = query();
+
+    // Act
+    const result = listAdminReservations(db, params);
+
+    // Assert
     expect(result.total).toBe(2);
     expect(result.reservations.map((r) => r.userId)).toEqual(["u2", "u1"]);
     expect(result.reservations[1]).toMatchObject({
@@ -50,29 +56,39 @@ describe("listAdminReservations", () => {
   });
 
   it("filtruje po użytkowniku, sali, tytule i zakresie dat", () => {
-    expect(
-      listAdminReservations(db, query({ userId: "u1" })).reservations,
-    ).toHaveLength(1);
-    expect(
-      listAdminReservations(db, query({ roomId: "room-b" })).reservations[0]
-        ?.userId,
-    ).toBe("u2");
-    expect(
-      listAdminReservations(db, query({ q: "algebra" })).reservations,
-    ).toHaveLength(1);
-    expect(
-      listAdminReservations(db, query({ from: "2030-01-11" })).reservations,
-    ).toHaveLength(1);
-    expect(
-      listAdminReservations(db, query({ to: "2030-01-10" })).reservations,
-    ).toHaveLength(1);
-    expect(
-      listAdminReservations(db, query({ q: "%" })).reservations,
-    ).toHaveLength(0);
+    // Arrange
+    const byUser = query({ userId: "u1" });
+    const byRoom = query({ roomId: "room-b" });
+    const byTitle = query({ q: "algebra" });
+    const fromDate = query({ from: "2030-01-11" });
+    const toDate = query({ to: "2030-01-10" });
+    const wildcard = query({ q: "%" });
+
+    // Act
+    const userResult = listAdminReservations(db, byUser).reservations;
+    const roomResult = listAdminReservations(db, byRoom).reservations;
+    const titleResult = listAdminReservations(db, byTitle).reservations;
+    const fromResult = listAdminReservations(db, fromDate).reservations;
+    const toResult = listAdminReservations(db, toDate).reservations;
+    const wildcardResult = listAdminReservations(db, wildcard).reservations;
+
+    // Assert
+    expect(userResult).toHaveLength(1);
+    expect(roomResult[0]?.userId).toBe("u2");
+    expect(titleResult).toHaveLength(1);
+    expect(fromResult).toHaveLength(1);
+    expect(toResult).toHaveLength(1);
+    expect(wildcardResult).toHaveLength(0);
   });
 
   it("stronicuje wyniki", () => {
-    const page = listAdminReservations(db, query({ limit: 1, offset: 1 }));
+    // Arrange
+    const params = query({ limit: 1, offset: 1 });
+
+    // Act
+    const page = listAdminReservations(db, params);
+
+    // Assert
     expect(page.total).toBe(2);
     expect(page.reservations).toHaveLength(1);
   });
@@ -80,21 +96,27 @@ describe("listAdminReservations", () => {
 
 describe("listAdminRooms / getAdminStats", () => {
   it("pomija sale-placeholdery", () => {
-    expect(listAdminRooms(db).map((r) => r.signature)).toEqual([
-      "C101",
-      "C102",
-    ]);
+    // Act
+    const signatures = listAdminRooms(db).map((r) => r.signature);
+
+    // Assert
+    expect(signatures).toEqual(["C101", "C102"]);
   });
 
   it("liczy użytkowników, adminów i rezerwacje", () => {
-    expect(getAdminStats(db, new Date("2030-01-11T00:00:00.000Z"))).toMatchObject(
-      {
-        usersTotal: 4,
-        adminsTotal: 1,
-        reservationsTotal: 2,
-        upcomingReservations: 1,
-      },
-    );
+    // Arrange
+    const now = new Date("2030-01-11T00:00:00.000Z");
+
+    // Act
+    const stats = getAdminStats(db, now);
+
+    // Assert
+    expect(stats).toMatchObject({
+      usersTotal: 4,
+      adminsTotal: 1,
+      reservationsTotal: 2,
+      upcomingReservations: 1,
+    });
   });
 });
 
@@ -102,31 +124,40 @@ describe("getAdminStats: widgety przeglądu", () => {
   const now = new Date("2030-01-10T09:30:00.000Z");
 
   it("zwraca 14 dni z zerami i liczbą rezerwacji na dzień", () => {
+    // Act
     const { reservationsByDay } = getAdminStats(db, now);
-    expect(reservationsByDay).toHaveLength(14);
-    expect(reservationsByDay[0]?.date).toBe("2030-01-03");
-    expect(reservationsByDay[13]?.date).toBe("2030-01-16");
     const counts = Object.fromEntries(
       reservationsByDay.map((d) => [d.date, d.count]),
     );
+
+    // Assert
+    expect(reservationsByDay).toHaveLength(14);
+    expect(reservationsByDay[0]?.date).toBe("2030-01-03");
+    expect(reservationsByDay[13]?.date).toBe("2030-01-16");
     expect(counts["2030-01-10"]).toBe(1);
     expect(counts["2030-01-12"]).toBe(1);
     expect(counts["2030-01-11"]).toBe(0);
   });
 
   it("liczy dzisiejsze i trwające teraz rezerwacje", () => {
+    // Arrange
+    const laterNow = new Date("2030-01-10T12:00:00.000Z");
+
+    // Act
     const { today } = getAdminStats(db, now);
+    const later = getAdminStats(db, laterNow);
+
+    // Assert
     expect(today.date).toBe("2030-01-10");
     expect(today.reservationsCount).toBe(1);
     expect(today.roomsOccupiedNow).toBe(1);
     expect(today.upcoming.map((r) => r.roomSignature)).toEqual(["C101"]);
-
-    const later = getAdminStats(db, new Date("2030-01-10T12:00:00.000Z"));
     expect(later.today.roomsOccupiedNow).toBe(0);
     expect(later.today.upcoming).toHaveLength(0);
   });
 
   it("zwraca najnowszych użytkowników i rezerwacje", async () => {
+    // Arrange
     await db
       .update(users)
       .set({ createdAt: "2020-01-01T00:00:00.000Z" })
@@ -136,7 +167,10 @@ describe("getAdminStats: widgety przeglądu", () => {
       .set({ createdAt: "2020-01-01T00:00:00.000Z" })
       .where(eq(reservations.title, "Wykład Algebra"));
 
+    // Act
     const stats = getAdminStats(db, now);
+
+    // Assert
     expect(stats.recentUsers).toHaveLength(4);
     expect(stats.recentUsers.at(-1)?.id).toBe("u1");
     expect(stats.recentReservations.map((r) => r.title)).toEqual([
@@ -154,36 +188,42 @@ describe("ensureAdmin", () => {
   };
 
   it("tworzy admina, a kolejne uruchomienie niczego nie zmienia", async () => {
-    expect(await ensureAdmin(db, input)).toBe("CREATED");
+    // Arrange
+    const otherPassword = { ...input, password: "innehaslo123" };
+
+    // Act
+    const created = await ensureAdmin(db, input);
     const [first] = await db
       .select()
       .from(users)
       .where(eq(users.email, input.email));
-    expect(first?.password).not.toBe(input.password);
-
-    expect(await ensureAdmin(db, { ...input, password: "innehaslo123" })).toBe(
-      "EXISTS",
-    );
+    const repeated = await ensureAdmin(db, otherPassword);
     const [second] = await db
       .select()
       .from(users)
       .where(eq(users.email, input.email));
+
+    // Assert
+    expect(created).toBe("CREATED");
+    expect(first?.password).not.toBe(input.password);
+    expect(repeated).toBe("EXISTS");
     expect(second?.password).toBe(first?.password);
   });
 
   it("z resetPassword podnosi istniejące konto do ADMIN", async () => {
-    const result = await ensureAdmin(db, {
-      ...input,
-      email: "ala@test.pl",
-      resetPassword: true,
-    });
-    expect(result).toBe("UPDATED");
+    // Arrange
+    const existing = { ...input, email: "ala@test.pl", resetPassword: true };
 
+    // Act
+    const result = await ensureAdmin(db, existing);
     const [row] = await db
       .select({ role: roles.name })
       .from(users)
       .innerJoin(roles, eq(users.roleId, roles.id))
       .where(eq(users.email, "ala@test.pl"));
+
+    // Assert
+    expect(result).toBe("UPDATED");
     expect(row?.role).toBe("ADMIN");
   });
 });

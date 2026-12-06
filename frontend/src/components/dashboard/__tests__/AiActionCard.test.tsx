@@ -46,6 +46,7 @@ afterEach(cleanup);
 
 describe("AiActionCard", () => {
   it("dla nowej rezerwacji pokazuje salę, typ, termin i przechodzi do potwierdzenia", () => {
+    // Arrange
     const onCreate = vi.fn<(card: ActionCard) => void>();
     const onModify = vi.fn<(card: ActionCard) => void>();
     render(
@@ -56,19 +57,22 @@ describe("AiActionCard", () => {
       />,
     );
 
+    // Act
+    fireEvent.click(
+      screen.getByRole("button", { name: "Przejdź do potwierdzenia" }),
+    );
+
+    // Assert
     expect(screen.getByText(/C106/)).toBeTruthy();
     expect(screen.getByText(/Laboratorium, budynek C/)).toBeTruthy();
     expect(screen.getByText(/2026-10-28, 14:00-16:00/)).toBeTruthy();
     expect(screen.getByText(/Laboratorium wolne/)).toBeTruthy();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "Przejdź do potwierdzenia" }),
-    );
     expect(onCreate).toHaveBeenCalledWith(createCard);
     expect(onModify).not.toHaveBeenCalled();
   });
 
   it("dla zmiany pokazuje stary i nowy termin oraz zatwierdza zmianę", () => {
+    // Arrange
     const onCreate = vi.fn<(card: ActionCard) => void>();
     const onModify = vi.fn<(card: ActionCard) => void>();
     render(
@@ -79,23 +83,25 @@ describe("AiActionCard", () => {
       />,
     );
 
+    // Act
+    fireEvent.click(screen.getByRole("button", { name: "Zatwierdź zmianę" }));
+
+    // Assert
     expect(screen.getByText(/C101, 2026-10-28, 14:00-15:00/)).toBeTruthy();
     expect(screen.getByText(/2026-10-28, 16:00-17:00/)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Zatwierdź zmianę" }));
     expect(onModify).toHaveBeenCalledWith(modifyCard);
     expect(onCreate).not.toHaveBeenCalled();
   });
 
   it("blokuje przycisk w trakcie zapisu i po zatwierdzeniu", () => {
+    // Arrange
     const noop = vi.fn<(card: ActionCard) => void>();
     const { rerender } = render(
       <AiActionCard card={modifyCard} isBusy onCreate={noop} onModify={noop} />,
     );
-    expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    const busyButton = screen.getByRole("button") as HTMLButtonElement;
 
+    // Act
     rerender(
       <AiActionCard
         card={modifyCard}
@@ -104,13 +110,17 @@ describe("AiActionCard", () => {
         onModify={noop}
       />,
     );
-    const button = screen.getByRole("button", {
+    const appliedButton = screen.getByRole("button", {
       name: "Zmiana zatwierdzona",
     }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+
+    // Assert
+    expect(busyButton.disabled).toBe(true);
+    expect(appliedButton.disabled).toBe(true);
   });
 
   it("dla serii wypisuje wszystkie terminy i rezerwuje je jednym kliknięciem", () => {
+    // Arrange
     const onCreate = vi.fn<(card: ActionCard) => void>();
     const onModify = vi.fn<(card: ActionCard) => void>();
     render(
@@ -121,12 +131,14 @@ describe("AiActionCard", () => {
       />,
     );
 
-    expect(screen.getByText("2026-11-10, 10:00-11:00")).toBeTruthy();
-    expect(screen.getByText("2026-11-11, 08:00-12:00")).toBeTruthy();
-
+    // Act
     fireEvent.click(
       screen.getByRole("button", { name: "Zarezerwuj wszystkie (2)" }),
     );
+
+    // Assert
+    expect(screen.getByText("2026-11-10, 10:00-11:00")).toBeTruthy();
+    expect(screen.getByText("2026-11-11, 08:00-12:00")).toBeTruthy();
     expect(onModify).toHaveBeenCalledWith(seriesCard);
     expect(onCreate).not.toHaveBeenCalled();
   });

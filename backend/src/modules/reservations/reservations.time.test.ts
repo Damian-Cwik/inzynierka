@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { listDatesInRange, resolveReservationTime } from "./reservations.time.js";
 
-// 2026-10-21 12:00 w Warszawie (+02:00)
 const NOW = new Date("2026-10-21T10:00:00.000Z");
 
 const resolve = (
@@ -13,7 +12,14 @@ const resolve = (
 
 describe("resolveReservationTime", () => {
   it("akceptuje poprawny przedział i zwraca ISO UTC", () => {
-    expect(resolve("2026-10-21", "14:00", "14:45")).toEqual({
+    // Arrange
+    const [date, start, end] = ["2026-10-21", "14:00", "14:45"] as const;
+
+    // Act
+    const result = resolve(date, start, end);
+
+    // Assert
+    expect(result).toEqual({
       ok: true,
       startTime: "2026-10-21T12:00:00.000Z",
       endTime: "2026-10-21T12:45:00.000Z",
@@ -21,7 +27,14 @@ describe("resolveReservationTime", () => {
   });
 
   it("akceptuje koniec doby 23:59 (= północ następnego dnia)", () => {
-    expect(resolve("2026-10-22", "20:00", "23:59")).toEqual({
+    // Arrange
+    const [date, start, end] = ["2026-10-22", "20:00", "23:59"] as const;
+
+    // Act
+    const result = resolve(date, start, end);
+
+    // Assert
+    expect(result).toEqual({
       ok: true,
       startTime: "2026-10-22T18:00:00.000Z",
       endTime: "2026-10-22T22:00:00.000Z",
@@ -29,7 +42,14 @@ describe("resolveReservationTime", () => {
   });
 
   it("akceptuje przedział dłuższy niż 4 h, także cały dzień 00:00 - 23:59", () => {
-    expect(resolve("2026-10-22", "00:00", "23:59")).toEqual({
+    // Arrange
+    const [date, start, end] = ["2026-10-22", "00:00", "23:59"] as const;
+
+    // Act
+    const result = resolve(date, start, end);
+
+    // Assert
+    expect(result).toEqual({
       ok: true,
       startTime: "2026-10-21T22:00:00.000Z",
       endTime: "2026-10-22T22:00:00.000Z",
@@ -37,7 +57,14 @@ describe("resolveReservationTime", () => {
   });
 
   it("akceptuje rezerwację od 00:00", () => {
-    expect(resolve("2026-10-22", "00:00", "02:00")).toEqual({
+    // Arrange
+    const [date, start, end] = ["2026-10-22", "00:00", "02:00"] as const;
+
+    // Act
+    const result = resolve(date, start, end);
+
+    // Assert
+    expect(result).toEqual({
       ok: true,
       startTime: "2026-10-21T22:00:00.000Z",
       endTime: "2026-10-22T00:00:00.000Z",
@@ -45,44 +72,104 @@ describe("resolveReservationTime", () => {
   });
 
   it("odrzuca start o 23:59 (poza siatką 15 min)", () => {
-    expect(resolve("2026-10-22", "23:59", "23:59").ok).toBe(false);
+    // Arrange
+    const [date, start, end] = ["2026-10-22", "23:59", "23:59"] as const;
+
+    // Act
+    const result = resolve(date, start, end);
+
+    // Assert
+    expect(result.ok).toBe(false);
   });
 
   it("odrzuca godziny spoza siatki 15 min", () => {
-    expect(resolve("2026-10-22", "10:10", "11:00").ok).toBe(false);
-    expect(resolve("2026-10-22", "10:00", "23:55").ok).toBe(false);
+    // Arrange
+    const date = "2026-10-22";
+
+    // Act
+    const badStart = resolve(date, "10:10", "11:00");
+    const badEnd = resolve(date, "10:00", "23:55");
+
+    // Assert
+    expect(badStart.ok).toBe(false);
+    expect(badEnd.ok).toBe(false);
   });
 
   it("pilnuje minimalnej długości (15 min), bez limitu maksymalnego", () => {
-    expect(resolve("2026-10-22", "10:00", "10:00").ok).toBe(false);
-    expect(resolve("2026-10-22", "10:00", "10:15").ok).toBe(true);
-    expect(resolve("2026-10-22", "09:00", "13:00").ok).toBe(true);
-    expect(resolve("2026-10-22", "09:00", "13:15").ok).toBe(true);
+    // Arrange
+    const date = "2026-10-22";
+
+    // Act
+    const zeroLength = resolve(date, "10:00", "10:00");
+    const quarter = resolve(date, "10:00", "10:15");
+    const fourHours = resolve(date, "09:00", "13:00");
+    const longer = resolve(date, "09:00", "13:15");
+
+    // Assert
+    expect(zeroLength.ok).toBe(false);
+    expect(quarter.ok).toBe(true);
+    expect(fourHours.ok).toBe(true);
+    expect(longer.ok).toBe(true);
   });
 
   it("odrzuca przeszłość", () => {
-    expect(resolve("2026-10-21", "09:00", "10:00").ok).toBe(false);
+    // Arrange
+    const [date, start, end] = ["2026-10-21", "09:00", "10:00"] as const;
+
+    // Act
+    const result = resolve(date, start, end);
+
+    // Assert
+    expect(result.ok).toBe(false);
   });
 
   it("wykładowca: horyzont to 6 miesięcy od teraz", () => {
-    expect(resolve("2027-04-20", "10:00", "11:00").ok).toBe(true);
-    const tooFar = resolve("2027-04-22", "10:00", "11:00");
+    // Arrange
+    const [start, end] = ["10:00", "11:00"] as const;
+
+    // Act
+    const withinLimit = resolve("2027-04-20", start, end);
+    const tooFar = resolve("2027-04-22", start, end);
+
+    // Assert
+    expect(withinLimit.ok).toBe(true);
     expect(tooFar.ok).toBe(false);
     expect(tooFar.ok === false && tooFar.reason).toContain("6 miesięcy");
   });
 
   it("admin: brak limitu horyzontu", () => {
-    expect(resolve("2028-06-01", "10:00", "11:00", "ADMIN").ok).toBe(true);
+    // Arrange
+    const [date, start, end] = ["2028-06-01", "10:00", "11:00"] as const;
+
+    // Act
+    const result = resolve(date, start, end, "ADMIN");
+
+    // Assert
+    expect(result.ok).toBe(true);
   });
 
   it("odrzuca nieistniejącą datę", () => {
-    expect(resolve("2026-11-31", "10:00", "11:00").ok).toBe(false);
+    // Arrange
+    const [date, start, end] = ["2026-11-31", "10:00", "11:00"] as const;
+
+    // Act
+    const result = resolve(date, start, end);
+
+    // Assert
+    expect(result.ok).toBe(false);
   });
 });
 
 describe("listDatesInRange", () => {
   it("zwraca wszystkie dni włącznie z końcem", () => {
-    expect(listDatesInRange("2026-10-30", "2026-11-02")).toEqual([
+    // Arrange
+    const [from, to] = ["2026-10-30", "2026-11-02"] as const;
+
+    // Act
+    const dates = listDatesInRange(from, to);
+
+    // Assert
+    expect(dates).toEqual([
       "2026-10-30",
       "2026-10-31",
       "2026-11-01",
@@ -91,11 +178,27 @@ describe("listDatesInRange", () => {
   });
 
   it("dla jednego dnia zwraca jeden element", () => {
-    expect(listDatesInRange("2026-10-30", "2026-10-30")).toEqual(["2026-10-30"]);
+    // Arrange
+    const day = "2026-10-30";
+
+    // Act
+    const dates = listDatesInRange(day, day);
+
+    // Assert
+    expect(dates).toEqual(["2026-10-30"]);
   });
 
   it("odrzuca odwrócony zakres i niepoprawne daty", () => {
-    expect(listDatesInRange("2026-10-31", "2026-10-30")).toBeNull();
-    expect(listDatesInRange("2026-11-31", "2026-11-31")).toBeNull();
+    // Arrange
+    const reversed = ["2026-10-31", "2026-10-30"] as const;
+    const invalid = ["2026-11-31", "2026-11-31"] as const;
+
+    // Act
+    const reversedResult = listDatesInRange(...reversed);
+    const invalidResult = listDatesInRange(...invalid);
+
+    // Assert
+    expect(reversedResult).toBeNull();
+    expect(invalidResult).toBeNull();
   });
 });

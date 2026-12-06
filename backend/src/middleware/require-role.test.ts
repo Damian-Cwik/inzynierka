@@ -19,28 +19,54 @@ const appFor = (role: AppRole) => {
 
 describe("requireRole", () => {
   it("student nie może zapisywać rezerwacji ani wchodzić do admina", async () => {
+    // Arrange
     const app = appFor("STUDENT");
-    expect((await app.request("/book", { method: "POST" })).status).toBe(403);
-    expect((await app.request("/admin")).status).toBe(403);
+
+    // Act
+    const book = await app.request("/book", { method: "POST" });
+    const admin = await app.request("/admin");
+
+    // Assert
+    expect(book.status).toBe(403);
+    expect(admin.status).toBe(403);
   });
 
   it("wykładowca rezerwuje, ale nie ma dostępu do admina", async () => {
+    // Arrange
     const app = appFor("LECTURER");
-    expect((await app.request("/book", { method: "POST" })).status).toBe(200);
-    expect((await app.request("/admin")).status).toBe(403);
+
+    // Act
+    const book = await app.request("/book", { method: "POST" });
+    const admin = await app.request("/admin");
+
+    // Assert
+    expect(book.status).toBe(200);
+    expect(admin.status).toBe(403);
   });
 
   it("admin ma dostęp do wszystkiego", async () => {
+    // Arrange
     const app = appFor("ADMIN");
-    expect((await app.request("/book", { method: "POST" })).status).toBe(200);
-    expect((await app.request("/admin")).status).toBe(200);
+
+    // Act
+    const book = await app.request("/book", { method: "POST" });
+    const admin = await app.request("/admin");
+
+    // Assert
+    expect(book.status).toBe(200);
+    expect(admin.status).toBe(200);
   });
 });
 
 describe("canManageReservations", () => {
   it("dopuszcza tylko wykładowcę i admina", () => {
-    expect(canManageReservations("STUDENT")).toBe(false);
-    expect(canManageReservations("LECTURER")).toBe(true);
-    expect(canManageReservations("ADMIN")).toBe(true);
+    // Arrange
+    const roles = ["STUDENT", "LECTURER", "ADMIN"] as const;
+
+    // Act
+    const result = roles.map((role) => canManageReservations(role));
+
+    // Assert
+    expect(result).toEqual([false, true, true]);
   });
 });

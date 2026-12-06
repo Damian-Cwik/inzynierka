@@ -41,14 +41,27 @@ const book = (
 
 describe("findFreeWindows", () => {
   it("zwraca całą dobę przy braku rezerwacji", () => {
-    expect(findFreeWindows([])).toEqual([{ start: 0, end: 1440 }]);
+    // Arrange
+    const busy: { start: number; end: number }[] = [];
+
+    // Act
+    const windows = findFreeWindows(busy);
+
+    // Assert
+    expect(windows).toEqual([{ start: 0, end: 1440 }]);
   });
 
   it("wycina zajęte przedziały i łączy zachodzące", () => {
-    const windows = findFreeWindows([
+    // Arrange
+    const busy = [
       { start: 600, end: 660 },
       { start: 630, end: 720 },
-    ]);
+    ];
+
+    // Act
+    const windows = findFreeWindows(busy);
+
+    // Assert
     expect(windows).toEqual([
       { start: 0, end: 600 },
       { start: 720, end: 1440 },
@@ -56,34 +69,44 @@ describe("findFreeWindows", () => {
   });
 
   it("zaokrągla fromMinute do kwadransa i odrzuca za krótkie okna", () => {
-    const windows = findFreeWindows([{ start: 600, end: 1440 }], {
-      fromMinute: 551,
-      minDuration: 60,
-    });
-    // 551 -> 555; okno 555-600 ma 45 min < 60
-    expect(windows).toEqual([]);
-    expect(
-      findFreeWindows([{ start: 600, end: 1440 }], { fromMinute: 551 }),
-    ).toEqual([{ start: 555, end: 600 }]);
+    // Arrange
+    const busy = [{ start: 600, end: 1440 }];
+
+    // Act
+    const tooShort = findFreeWindows(busy, { fromMinute: 551, minDuration: 60 });
+    const rounded = findFreeWindows(busy, { fromMinute: 551 });
+
+    // Assert
+    expect(tooShort).toEqual([]);
+    expect(rounded).toEqual([{ start: 555, end: 600 }]);
   });
 });
 
 describe("busyForDate", () => {
   it("przycina rezerwację do doby, koniec o północy = koniec doby", () => {
+    // Arrange
     const rows = [
       { startTime: utc(DAY, "22:00"), endTime: utc("2026-10-29", "00:00") },
     ];
-    expect(busyForDate(rows, DAY)).toEqual([{ start: 1320, end: 1440 }]);
-    expect(busyForDate(rows, "2026-10-29")).toEqual([]);
+
+    // Act
+    const sameDay = busyForDate(rows, DAY);
+    const nextDay = busyForDate(rows, "2026-10-29");
+
+    // Assert
+    expect(sameDay).toEqual([{ start: 1320, end: 1440 }]);
+    expect(nextDay).toEqual([]);
   });
 });
 
 describe("buildAssistantContext", () => {
   it("zawiera typ sali, wolne okna i własne rezerwacje, bez placeholderów", () => {
+    // Arrange
     const db = createTestDb();
     book(db, "room-a", "10:00", "12:00");
     book(db, "room-b", "09:00", "10:00", "u2");
 
+    // Act
     const ctx = buildAssistantContext(db, {
       userId: "u1",
       ui: { roomId: "room-a", date: DAY, start: "10:00", end: "11:00" },
@@ -91,6 +114,7 @@ describe("buildAssistantContext", () => {
     });
     const data = JSON.parse(ctx.text);
 
+    // Assert
     const signatures = data.rooms.map((r: { signature: string }) => r.signature);
     expect(signatures).toEqual(["C101", "C102"]);
     const a = data.rooms.find((r: { signature: string }) => r.signature === "C101");
@@ -99,7 +123,6 @@ describe("buildAssistantContext", () => {
     expect(data.myReservations).toHaveLength(1);
     expect(data.myReservations[0].room).toBe("C101");
     expect(data.uiSelection.room).toBe("C101");
-    // Cudze dane (tytuły, właściciele) nie wyciekają.
     expect(ctx.text).not.toContain("Olek");
     expect(listBookableRooms(db)).toHaveLength(2);
   });
@@ -121,8 +144,13 @@ describe("validateProposals", () => {
   };
 
   it("przepuszcza poprawną propozycję", () => {
+    // Arrange
     const db = createTestDb();
+
+    // Act
     const cards = validateProposals(db, [proposal], baseCtx(db));
+
+    // Assert
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({
       kind: "create",
@@ -132,8 +160,11 @@ describe("validateProposals", () => {
   });
 
   it("odrzuca kolizję, placeholder, nieistniejącą salę i przeszłość", () => {
+    // Arrange
     const db = createTestDb();
     book(db, "room-a", "14:00", "15:00", "u2");
+
+    // Act
     const cards = validateProposals(
       db,
       [
@@ -144,13 +175,18 @@ describe("validateProposals", () => {
       ],
       baseCtx(db),
     );
+
+    // Assert
     expect(cards).toEqual([]);
   });
 
   it("zmiana: pomija własną rezerwację przy kolizji i podaje stary termin", () => {
+    // Arrange
     const db = createTestDb();
     const created = book(db, "room-a", "14:00", "15:00");
     if (typeof created !== "object" || "length" in created) throw new Error();
+
+    // Act
     const cards = validateProposals(
       db,
       [
@@ -164,6 +200,8 @@ describe("validateProposals", () => {
       ],
       baseCtx(db),
     );
+
+    // Assert
     expect(cards).toHaveLength(1);
     expect(cards[0]?.previous).toMatchObject({
       roomSignature: "C101",
@@ -173,6 +211,7 @@ describe("validateProposals", () => {
   });
 
   it("zmiana cudzej rezerwacji jest odrzucana (ADMIN może)", () => {
+    // Arrange
     const db = createTestDb();
     const created = book(db, "room-a", "14:00", "15:00", "u2");
     if (typeof created !== "object" || "length" in created) throw new Error();
@@ -183,20 +222,32 @@ describe("validateProposals", () => {
       end: "17:00",
       reservationId: created.id,
     };
-    expect(validateProposals(db, [modify], baseCtx(db, "u1"))).toEqual([]);
-    expect(
-      validateProposals(db, [modify], {
-        ...baseCtx(db, "admin"),
-        actor: { userId: "admin", role: "ADMIN" },
-      }),
-    ).toHaveLength(1);
+
+    // Act
+    const byOtherUser = validateProposals(db, [modify], baseCtx(db, "u1"));
+    const byAdmin = validateProposals(db, [modify], {
+      ...baseCtx(db, "admin"),
+      actor: { userId: "admin", role: "ADMIN" },
+    });
+
+    // Assert
+    expect(byOtherUser).toEqual([]);
+    expect(byAdmin).toHaveLength(1);
   });
 
   it("zmiana bez reservationId jest odrzucana", () => {
+    // Arrange
     const db = createTestDb();
-    expect(
-      validateProposals(db, [{ ...proposal, kind: "modify" }], baseCtx(db)),
-    ).toEqual([]);
+
+    // Act
+    const cards = validateProposals(
+      db,
+      [{ ...proposal, kind: "modify" }],
+      baseCtx(db),
+    );
+
+    // Assert
+    expect(cards).toEqual([]);
   });
 });
 
@@ -223,8 +274,13 @@ describe("validateProposals - seria", () => {
   };
 
   it("przepuszcza serię z różnymi godzinami w każdym dniu", () => {
+    // Arrange
     const db = createTestDb();
+
+    // Act
     const cards = validateProposals(db, [series], ctxFor(db));
+
+    // Assert
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({
       kind: "create_series",
@@ -235,6 +291,7 @@ describe("validateProposals - seria", () => {
   });
 
   it("odrzuca całą serię, gdy jeden termin koliduje, i podaje powód", () => {
+    // Arrange
     const db = createTestDb();
     book(db, "room-a", "08:30", "09:00", "u2");
     const dayTwo = createReservation(db, {
@@ -244,13 +301,19 @@ describe("validateProposals - seria", () => {
       endTime: utc("2026-10-29", "10:00"),
       title: "Cudza",
     });
-    expect(typeof dayTwo).toBe("object");
     const notes: string[] = [];
-    expect(validateProposals(db, [series], ctxFor(db, notes))).toEqual([]);
+
+    // Act
+    const cards = validateProposals(db, [series], ctxFor(db, notes));
+
+    // Assert
+    expect(typeof dayTwo).toBe("object");
+    expect(cards).toEqual([]);
     expect(notes[0]).toContain("2026-10-29");
   });
 
   it("odrzuca serię z nakładającymi się terminami lub bez slotów", () => {
+    // Arrange
     const db = createTestDb();
     const overlapping = {
       ...series,
@@ -259,8 +322,14 @@ describe("validateProposals - seria", () => {
         { date: "2026-10-28", start: "11:00", end: "13:00" },
       ],
     };
-    expect(validateProposals(db, [overlapping], ctxFor(db))).toEqual([]);
-    expect(validateProposals(db, [{ ...series, slots: [] }], ctxFor(db))).toEqual([]);
+
+    // Act
+    const overlappingCards = validateProposals(db, [overlapping], ctxFor(db));
+    const emptyCards = validateProposals(db, [{ ...series, slots: [] }], ctxFor(db));
+
+    // Assert
+    expect(overlappingCards).toEqual([]);
+    expect(emptyCards).toEqual([]);
   });
 });
 
@@ -285,6 +354,7 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
   };
 
   it("zwraca tekst i zwalidowane karty, wysyła klucz i kontekst", async () => {
+    // Arrange
     const db = createTestDb();
     let captured: { url: string; init: RequestInit } | undefined;
     const fetchImpl = (async (url: string, init: RequestInit) => {
@@ -313,6 +383,7 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
       })();
     }) as unknown as typeof fetch;
 
+    // Act
     const result = await runAssistantQuery(
       db,
       { apiKey: "klucz-testowy", model: "gemini-test", fetchImpl, now: NOW },
@@ -320,6 +391,7 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
       input,
     );
 
+    // Assert
     expect(result.text).toBe("Proponuję C102.");
     expect(result.actionCards).toHaveLength(1);
     expect(result.actionCards[0]?.roomSignature).toBe("C102");
@@ -333,80 +405,96 @@ describe("runAssistantQuery (zmockowany Gemini)", () => {
   });
 
   it("gdy żadna propozycja nie przechodzi walidacji, podmienia tekst", async () => {
+    // Arrange
     const db = createTestDb();
+    const fetchImpl = geminiReply({
+      text: "Mam salę!",
+      intent: "recommend",
+      proposals: [
+        {
+          kind: "create",
+          roomSignature: "C103",
+          date: DAY,
+          start: "14:00",
+          end: "15:00",
+          reason: "x",
+        },
+      ],
+    });
+
+    // Act
     const result = await runAssistantQuery(
       db,
-      {
-        apiKey: "k",
-        model: "m",
-        now: NOW,
-        fetchImpl: geminiReply({
-          text: "Mam salę!",
-          intent: "recommend",
-          proposals: [
-            {
-              kind: "create",
-              roomSignature: "C103",
-              date: DAY,
-              start: "14:00",
-              end: "15:00",
-              reason: "x",
-            },
-          ],
-        }),
-      },
+      { apiKey: "k", model: "m", now: NOW, fetchImpl },
       { userId: "u1", role: "LECTURER" },
       input,
     );
+
+    // Assert
     expect(result.actionCards).toEqual([]);
     expect(result.text).toContain("Nie znalazłem");
   });
 
   it("rzuca GeminiError przy błędzie HTTP i niepoprawnym JSON", async () => {
+    // Arrange
     const db = createTestDb();
     const deps = { apiKey: "k", model: "m", now: NOW };
     const actor = { userId: "u1", role: "LECTURER" as const };
-    await expect(
-      runAssistantQuery(
-        db,
-        {
-          ...deps,
-          fetchImpl: (async () =>
-            new Response("nope", { status: 500 })) as typeof fetch,
-        },
-        actor,
-        input,
-      ),
-    ).rejects.toThrow("Model zwrócił błąd");
-    await expect(
-      runAssistantQuery(
-        db,
-        { ...deps, fetchImpl: geminiReply("to nie jest obiekt") },
-        actor,
-        input,
-      ),
-    ).rejects.toThrow("niepoprawny format");
+    const httpFailure = (async () =>
+      new Response("nope", { status: 500 })) as typeof fetch;
+
+    // Act
+    const httpError = await runAssistantQuery(
+      db,
+      { ...deps, fetchImpl: httpFailure },
+      actor,
+      input,
+    ).catch((error: Error) => error);
+    const formatError = await runAssistantQuery(
+      db,
+      { ...deps, fetchImpl: geminiReply("to nie jest obiekt") },
+      actor,
+      input,
+    ).catch((error: Error) => error);
+
+    // Assert
+    expect((httpError as Error).message).toContain("Model zwrócił błąd");
+    expect((formatError as Error).message).toContain("niepoprawny format");
   });
 });
 
 describe("normalizeTime i findRoom", () => {
   it("normalizuje popularne zapisy godzin", () => {
-    expect(normalizeTime("18")).toBe("18:00");
-    expect(normalizeTime("8:00")).toBe("08:00");
-    expect(normalizeTime("18.30")).toBe("18:30");
-    expect(normalizeTime("24:00")).toBe("23:59");
-    expect(normalizeTime("18:00")).toBe("18:00");
-    expect(normalizeTime("wieczorem")).toBe("wieczorem");
+    // Arrange
+    const inputs = ["18", "8:00", "18.30", "24:00", "18:00", "wieczorem"];
+
+    // Act
+    const results = inputs.map(normalizeTime);
+
+    // Assert
+    expect(results).toEqual([
+      "18:00",
+      "08:00",
+      "18:30",
+      "23:59",
+      "18:00",
+      "wieczorem",
+    ]);
   });
 
   it("dopasowuje salę niezależnie od zapisu, tylko gdy jednoznacznie", () => {
+    // Arrange
     const rooms = listBookableRooms(createTestDb());
-    for (const query of ["C101", "c101", "c 101", "101c", "101C"]) {
-      expect(findRoom(rooms, query)).toMatchObject({
-        room: { signature: "C101" },
-      });
-    }
+    const queries = ["C101", "c101", "c 101", "101c", "101C"];
+
+    // Act
+    const matches = queries.map((query) => findRoom(rooms, query));
     const missing = findRoom(rooms, "109c");
+
+    // Assert
+    for (const match of matches) {
+      expect(match).toMatchObject({ room: { signature: "C101" } });
+    }
     expect("error" in missing && missing.error).toContain("dostępne: C101, C102");
   });
 });
@@ -428,8 +516,13 @@ describe("rozszerzone walidowanie propozycji", () => {
   };
 
   it("poprawia zapis sali i godzin w karcie", () => {
+    // Arrange
     const db = createTestDb();
+
+    // Act
     const cards = validateProposals(db, [base], ctxFor(db));
+
+    // Assert
     expect(cards[0]).toMatchObject({
       roomSignature: "C101",
       start: "18:00",
@@ -438,9 +531,12 @@ describe("rozszerzone walidowanie propozycji", () => {
   });
 
   it("zmiana rezerwacji z niedokładną sygnaturą sali", () => {
+    // Arrange
     const db = createTestDb();
     const created = book(db, "room-a", "08:15", "11:30");
     if (typeof created !== "object" || "length" in created) throw new Error();
+
+    // Act
     const cards = validateProposals(
       db,
       [
@@ -456,19 +552,26 @@ describe("rozszerzone walidowanie propozycji", () => {
       ],
       ctxFor(db),
     );
+
+    // Assert
     expect(cards).toHaveLength(1);
     expect(cards[0]?.previous).toMatchObject({ date: DAY, start: "08:15" });
   });
 
   it("podaje powody odrzucenia każdej propozycji", () => {
+    // Arrange
     const db = createTestDb();
     book(db, "room-a", "18:00", "20:00", "u2");
     const notes: string[] = [];
+
+    // Act
     validateProposals(
       db,
       [base, { ...base, roomSignature: "109c" }, { ...base, kind: "modify" }],
       ctxFor(db, notes),
     );
+
+    // Assert
     expect(notes).toHaveLength(3);
     expect(notes[0]).toContain("zajęta");
     expect(notes[1]).toContain("nie istnieje");
@@ -476,26 +579,26 @@ describe("rozszerzone walidowanie propozycji", () => {
   });
 
   it("przepuszcza ciągły blok wielodniowy jako przylegające sloty", () => {
+    // Arrange
     const db = createTestDb();
-    const cards = validateProposals(
-      db,
-      [
-        {
-          ...base,
-          kind: "create_series",
-          date: "",
-          start: "",
-          end: "",
-          title: "Blok",
-          slots: [
-            { date: "2026-10-28", start: "18:00", end: "23:59" },
-            { date: "2026-10-29", start: "00:00", end: "23:59" },
-            { date: "2026-10-30", start: "00:00", end: "19:00" },
-          ],
-        },
+    const block = {
+      ...base,
+      kind: "create_series" as const,
+      date: "",
+      start: "",
+      end: "",
+      title: "Blok",
+      slots: [
+        { date: "2026-10-28", start: "18:00", end: "23:59" },
+        { date: "2026-10-29", start: "00:00", end: "23:59" },
+        { date: "2026-10-30", start: "00:00", end: "19:00" },
       ],
-      ctxFor(db),
-    );
+    };
+
+    // Act
+    const cards = validateProposals(db, [block], ctxFor(db));
+
+    // Assert
     expect(cards).toHaveLength(1);
     expect(cards[0]?.slots).toHaveLength(3);
   });
@@ -526,6 +629,7 @@ describe("runAssistantQuery - pętla naprawcza", () => {
   };
 
   it("odsyła modelowi błędy i przyjmuje poprawioną propozycję", async () => {
+    // Arrange
     const db = createTestDb();
     const bodies: { contents: { role: string; parts: { text: string }[] }[] }[] = [];
     const replies = [
@@ -537,6 +641,7 @@ describe("runAssistantQuery - pętla naprawcza", () => {
       return reply(replies[bodies.length - 1]);
     }) as unknown as typeof fetch;
 
+    // Act
     const result = await runAssistantQuery(
       db,
       { apiKey: "k", model: "m", fetchImpl, now: NOW },
@@ -544,6 +649,7 @@ describe("runAssistantQuery - pętla naprawcza", () => {
       input,
     );
 
+    // Assert
     expect(bodies).toHaveLength(2);
     const repairTurn = bodies[1]?.contents.at(-1);
     expect(repairTurn?.role).toBe("user");
@@ -553,6 +659,7 @@ describe("runAssistantQuery - pętla naprawcza", () => {
   });
 
   it("po wyczerpaniu prób zwraca konkretną przyczynę", async () => {
+    // Arrange
     const db = createTestDb();
     let calls = 0;
     const fetchImpl = (async () => {
@@ -560,6 +667,7 @@ describe("runAssistantQuery - pętla naprawcza", () => {
       return reply({ text: "x", intent: "recommend", proposals: [proposal("109c")] });
     }) as unknown as typeof fetch;
 
+    // Act
     const result = await runAssistantQuery(
       db,
       { apiKey: "k", model: "m", fetchImpl, now: NOW },
@@ -567,6 +675,7 @@ describe("runAssistantQuery - pętla naprawcza", () => {
       input,
     );
 
+    // Assert
     expect(calls).toBe(3);
     expect(result.actionCards).toEqual([]);
     expect(result.text).toContain("nie istnieje");
@@ -575,6 +684,7 @@ describe("runAssistantQuery - pętla naprawcza", () => {
 
 describe("runAssistantQuery - student (tylko odczyt)", () => {
   it("czyści propozycje i dopisuje tryb tylko do odczytu do promptu", async () => {
+    // Arrange
     const db = createTestDb();
     const bodies: { systemInstruction: { parts: { text: string }[] } }[] = [];
     const fetchImpl = (async (_url: string, init: RequestInit) => {
@@ -611,6 +721,7 @@ describe("runAssistantQuery - student (tylko odczyt)", () => {
       );
     }) as unknown as typeof fetch;
 
+    // Act
     const result = await runAssistantQuery(
       db,
       { apiKey: "k", model: "m", fetchImpl, now: NOW },
@@ -618,6 +729,7 @@ describe("runAssistantQuery - student (tylko odczyt)", () => {
       { query: "co jest wolne jutro?", roomId: null, date: DAY, start: "10:00", end: "11:00" },
     );
 
+    // Assert
     expect(bodies).toHaveLength(1);
     expect(bodies[0]?.systemInstruction.parts[0]?.text).toContain("TRYB TYLKO DO ODCZYTU");
     expect(result.actionCards).toEqual([]);
@@ -644,14 +756,19 @@ describe("zmiana rezerwacji z pominiętymi polami", () => {
   });
 
   it("uzupełnia godziny ze starej rezerwacji przy 'tej samej godzinie'", () => {
+    // Arrange
     const db = createTestDb();
     const created = book(db, "room-a", "08:15", "11:30");
     if (typeof created !== "object" || "length" in created) throw new Error();
+
+    // Act
     const cards = validateProposals(
       db,
       [modify(created.id, { date: "2026-10-29" })],
       ctxFor(db),
     );
+
+    // Assert
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({
       date: "2026-10-29",
@@ -661,11 +778,17 @@ describe("zmiana rezerwacji z pominiętymi polami", () => {
   });
 
   it("odrzuca zmianę, która nie zmienia terminu, z konkretnym powodem", () => {
+    // Arrange
     const db = createTestDb();
     const created = book(db, "room-a", "08:15", "11:30");
     if (typeof created !== "object" || "length" in created) throw new Error();
     const notes: string[] = [];
-    expect(validateProposals(db, [modify(created.id)], ctxFor(db, notes))).toEqual([]);
+
+    // Act
+    const cards = validateProposals(db, [modify(created.id)], ctxFor(db, notes));
+
+    // Assert
+    expect(cards).toEqual([]);
     expect(notes[0]).toContain("taki sam jak obecny");
   });
 });

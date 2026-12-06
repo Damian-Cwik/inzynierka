@@ -58,39 +58,50 @@ afterEach(cleanup);
 
 describe("MyReservationsModal - usuwanie", () => {
   it("klik kosza pokazuje potwierdzenie i nie anuluje od razu", async () => {
+    // Arrange
     renderModal();
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "Anuluj rezerwację: Konsultacje",
-      }),
-    );
+    const trashButton = await screen.findByRole("button", {
+      name: "Anuluj rezerwację: Konsultacje",
+    });
 
+    // Act
+    fireEvent.click(trashButton);
+
+    // Assert
     expect(screen.getByText("Anulować rezerwację?")).toBeTruthy();
     expect(api.cancelReservation).not.toHaveBeenCalled();
   });
 
   it('"Anuluj" zamyka dialog bez usuwania', async () => {
+    // Arrange
     renderModal();
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Anuluj rezerwację: Konsultacje",
       }),
     );
+
+    // Act
     fireEvent.click(screen.getByRole("button", { name: "Anuluj" }));
 
+    // Assert
     expect(screen.queryByText("Anulować rezerwację?")).toBeNull();
     expect(api.cancelReservation).not.toHaveBeenCalled();
   });
 
   it("potwierdzenie usuwa rezerwację i odświeża listę", async () => {
+    // Arrange
     const { onChanged } = renderModal();
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Anuluj rezerwację: Konsultacje",
       }),
     );
+
+    // Act
     fireEvent.click(screen.getByRole("button", { name: "Anuluj rezerwację" }));
 
+    // Assert
     await waitFor(() =>
       expect(api.cancelReservation).toHaveBeenCalledWith("r1"),
     );
@@ -102,23 +113,25 @@ describe("MyReservationsModal - usuwanie", () => {
 
 describe("MyReservationsModal - edycja", () => {
   it("klik ołówka otwiera modal, a zapis woła updateBooking", async () => {
+    // Arrange
     const { onChanged } = renderModal();
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Edytuj rezerwację: Konsultacje",
       }),
     );
-
-    expect(
-      screen.getByRole("dialog", { name: "Edytuj rezerwację" }),
-    ).toBeTruthy();
     await waitFor(() => expect(api.getAllRooms).toHaveBeenCalled());
-
     const select = screen.getByRole("combobox") as HTMLSelectElement;
     await waitFor(() => expect(select.options).toHaveLength(2));
+
+    // Act
     fireEvent.change(select, { target: { value: "room-b" } });
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
 
+    // Assert
+    expect(
+      screen.getByRole("dialog", { name: "Edytuj rezerwację" }),
+    ).toBeTruthy();
     await waitFor(() =>
       expect(api.updateBooking).toHaveBeenCalledWith("r1", {
         roomId: "room-b",
@@ -132,6 +145,7 @@ describe("MyReservationsModal - edycja", () => {
   });
 
   it("błąd kolizji pokazuje toast i zostawia modal otwarty", async () => {
+    // Arrange
     const { toast } = await import("sonner");
     api.updateBooking.mockRejectedValue(
       new Error("Ten termin jest już zajęty"),
@@ -142,8 +156,11 @@ describe("MyReservationsModal - edycja", () => {
         name: "Edytuj rezerwację: Konsultacje",
       }),
     );
+
+    // Act
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
 
+    // Assert
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(
       screen.getByRole("dialog", { name: "Edytuj rezerwację" }),

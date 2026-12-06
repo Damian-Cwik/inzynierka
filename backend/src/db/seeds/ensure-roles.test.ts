@@ -14,26 +14,38 @@ function emptyDb(): { db: AppDatabase; sqlite: Database.Database } {
 
 describe("ensureRoles", () => {
   it("tworzy trzy role", async () => {
+    // Arrange
     const { db } = emptyDb();
-    expect((await ensureRoles(db)).renamedLegacyUser).toBe(false);
+
+    // Act
+    const result = await ensureRoles(db);
     const names = (await db.select({ name: roles.name }).from(roles)).map(
       (r) => r.name,
     );
+
+    // Assert
+    expect(result.renamedLegacyUser).toBe(false);
     expect(names.sort()).toEqual(["ADMIN", "LECTURER", "STUDENT"]);
   });
 
   it("przemianowuje USER na STUDENT zachowując id i jest idempotentny", async () => {
+    // Arrange
     const { db, sqlite } = emptyDb();
     sqlite.exec(
       "INSERT INTO roles (id, name) VALUES ('r-user', 'USER'), ('r-admin', 'ADMIN');",
     );
 
-    expect((await ensureRoles(db)).renamedLegacyUser).toBe(true);
-    const rows = await db.select().from(roles);
-    expect(rows.find((r) => r.id === "r-user")?.name).toBe("STUDENT");
-    expect(rows).toHaveLength(3);
+    // Act
+    const first = await ensureRoles(db);
+    const rowsAfterFirst = await db.select().from(roles);
+    const second = await ensureRoles(db);
+    const rowsAfterSecond = await db.select().from(roles);
 
-    expect((await ensureRoles(db)).renamedLegacyUser).toBe(false);
-    expect(await db.select().from(roles)).toHaveLength(3);
+    // Assert
+    expect(first.renamedLegacyUser).toBe(true);
+    expect(rowsAfterFirst.find((r) => r.id === "r-user")?.name).toBe("STUDENT");
+    expect(rowsAfterFirst).toHaveLength(3);
+    expect(second.renamedLegacyUser).toBe(false);
+    expect(rowsAfterSecond).toHaveLength(3);
   });
 });

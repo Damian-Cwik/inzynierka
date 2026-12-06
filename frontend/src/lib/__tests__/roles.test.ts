@@ -7,16 +7,30 @@ import {
 
 describe("roles", () => {
   it("student tylko przegląda, wykładowca i admin rezerwują", () => {
-    expect(canReserve("STUDENT")).toBe(false);
-    expect(canReserve(null)).toBe(false);
-    expect(canReserve("LECTURER")).toBe(true);
-    expect(canReserve("ADMIN")).toBe(true);
+    // Arrange
+    const roles = ["STUDENT", null, "LECTURER", "ADMIN"] as const;
+
+    // Act
+    const result = roles.map((role) => canReserve(role));
+
+    // Assert
+    expect(result).toEqual([false, false, true, true]);
   });
 
   it("wykładowca ma horyzont 6 miesięcy, admin dłuższy", () => {
-    expect(bookingHorizonMonths("LECTURER")).toBe(6);
-    expect(bookingHorizonMonths("ADMIN")).toBeGreaterThan(6);
-    expect(maxBookingDate("LECTURER", "2026-10-21")).toBe("2027-04-21");
-    expect(maxBookingDate("ADMIN", "2026-10-21")).toBe("2028-10-21");
+    // Arrange
+    const today = "2026-10-21";
+
+    // Act
+    const lecturerMonths = bookingHorizonMonths("LECTURER");
+    const adminMonths = bookingHorizonMonths("ADMIN");
+    const lecturerMax = maxBookingDate("LECTURER", today);
+    const adminMax = maxBookingDate("ADMIN", today);
+
+    // Assert
+    expect(lecturerMonths).toBe(6);
+    expect(adminMonths).toBeGreaterThan(6);
+    expect(lecturerMax).toBe("2027-04-21");
+    expect(adminMax).toBe("2028-10-21");
   });
 });
