@@ -11,7 +11,9 @@ vi.mock("../../db/index.js", () => ({
   },
 }));
 
+import { userPasswordChangeSchema } from "./users.schema.js";
 import {
+  changeOwnPassword,
   createUser,
   deleteUser,
   getUserById,
@@ -261,5 +263,96 @@ describe("deleteUser", () => {
     // Assert
     expect(result).toBe("LAST_ADMIN");
     expect(user).not.toBeNull();
+  });
+});
+
+describe("changeOwnPassword", () => {
+  const setup = async () => {
+    const user = await createUser({
+      name: "Haslo",
+      email: "haslo@test.pl",
+      password: "stare-haslo1",
+      role: "STUDENT",
+    });
+    return user.id;
+  };
+
+  const storedHash = async (id: string) => {
+    const db = holder.db as AppDatabase;
+    const row = await db.query.users.findFirst({ where: { id } });
+    return row!.password;
+  };
+
+  it("zmienia hasło po podaniu poprawnego obecnego", async () => {
+    // Arrange
+    const id = await setup();
+
+    // Act
+    const result = await changeOwnPassword(id, "stare-haslo1", "nowe-haslo2");
+    const hash = await storedHash(id);
+
+    // Assert
+    expect(result).toBe("OK");
+    expect(await verify(hash, "nowe-haslo2")).toBe(true);
+    expect(await verify(hash, "stare-haslo1")).toBe(false);
+  });
+
+  it("odrzuca błędne obecne hasło i go nie zmienia", async () => {
+    // Arrange
+    const id = await setup();
+
+    // Act
+    const result = await changeOwnPassword(id, "zle-haslo", "nowe-haslo2");
+    const hash = await storedHash(id);
+
+    // Assert
+    expect(result).toBe("WRONG_PASSWORD");
+    expect(await verify(hash, "stare-haslo1")).toBe(true);
+  });
+
+  it("zwraca NOT_FOUND dla nieistniejącego użytkownika", async () => {
+    // Arrange
+    const id = "brak";
+
+    // Act
+    const result = await changeOwnPassword(id, "a", "nowe-haslo2");
+
+    // Assert
+    expect(result).toBe("NOT_FOUND");
+  });
+});
+
+describe("userPasswordChangeSchema", () => {
+  it("akceptuje poprawne dane", () => {
+    // Arrange
+    const input = { currentPassword: "stare", newPassword: "nowe-haslo2" };
+
+    // Act
+    const result = userPasswordChangeSchema.safeParse(input);
+
+    // Assert
+    expect(result.success).toBe(true);
+  });
+
+  it("odrzuca zbyt krótkie, takie samo i nadmiarowe pola", () => {
+    // Arrange
+    const tooShort = { currentPassword: "stare", newPassword: "krotkie" };
+    const same = {
+      currentPassword: "to-samo-haslo",
+      newPassword: "to-samo-haslo",
+    };
+    const extra = {
+      currentPassword: "a",
+      newPassword: "nowe-haslo2",
+      role: "ADMIN",
+    };
+
+    // Act
+    const results = [tooShort, same, extra].map(
+      (input) => userPasswordChangeSchema.safeParse(input).success,
+    );
+
+    // Assert
+    expect(results).toEqual([false, false, false]);
   });
 });

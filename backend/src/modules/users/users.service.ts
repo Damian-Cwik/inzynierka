@@ -1,7 +1,8 @@
-import { hash } from "@node-rs/argon2";
+import { hash, verify } from "@node-rs/argon2";
 import { and, asc, count, eq, like, ne, or, sql } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { db } from "../../db/index.js";
+import { tryCatch } from "../../lib/tryCatch.js";
 import { APP_ROLES, roles, users } from "../../db/schema.js";
 import type { AppRole } from "../../db/schema.js";
 import type {
@@ -150,6 +151,31 @@ export async function updateUser(
     .where(eq(users.id, id));
 
   return (await getUserById(id)) ?? "NOT_FOUND";
+}
+
+export async function changeOwnPassword(
+  id: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<"OK" | "NOT_FOUND" | "WRONG_PASSWORD"> {
+  const [row] = await db
+    .select({ password: users.password })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+  if (!row) return "NOT_FOUND";
+
+  const { data: isValid } = await tryCatch(
+    verify(row.password, currentPassword),
+  );
+  if (!isValid) return "WRONG_PASSWORD";
+
+  await db
+    .update(users)
+    .set({ password: await hash(newPassword, { algorithm: ARGON2ID }) })
+    .where(eq(users.id, id));
+
+  return "OK";
 }
 
 export async function deleteUser(

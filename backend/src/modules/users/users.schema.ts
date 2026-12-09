@@ -38,6 +38,16 @@ export const userSelfUpdateSchema = z
   .strictObject(selfFields)
   .refine(hasAnyField, atLeastOne);
 
+export const userPasswordChangeSchema = z
+  .strictObject({
+    currentPassword: z.string().min(1),
+    newPassword: passwordSchema,
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    message: "Nowe hasło musi różnić się od obecnego",
+    path: ["newPassword"],
+  });
+
 export const userAdminUpdateSchema = z
   .strictObject({
     ...selfFields,
@@ -54,5 +64,6 @@ export const userListQuerySchema = z.object({
 });
 
 export type UserCreateInput = z.infer<typeof userCreateSchema>;
+export type UserPasswordChangeInput = z.infer<typeof userPasswordChangeSchema>;
 export type UserAdminUpdateInput = z.infer<typeof userAdminUpdateSchema>;
 export type UserListQuery = z.infer<typeof userListQuerySchema>;

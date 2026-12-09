@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
+import { createRateLimiter } from "../../lib/rateLimit.js";
 import { serverError } from "../../lib/responses.js";
 import { tryCatch } from "../../lib/tryCatch.js";
 import { requireRole } from "../../middleware/require-role.js";
@@ -9,9 +10,11 @@ import {
   userAdminUpdateSchema,
   userCreateSchema,
   userListQuerySchema,
+  userPasswordChangeSchema,
   userSelfUpdateSchema,
 } from "./users.schema.js";
 import {
+  changeOwnPassword,
   createUser,
   deleteUser,
   getUserById,
@@ -32,7 +35,13 @@ const EMAIL_TAKEN = {
   error: "Użytkownik z takim adresem e-mail już istnieje",
 } as const;
 
+const WRONG_PASSWORD = {
+  success: false,
+  error: "Obecne hasło jest niepoprawne",
+} as const;
+
 const adminOnly = requireRole("ADMIN");
+const passwordLimiter = createRateLimiter(5, 15 * 60_000);
 
 const users = new Hono<AuthEnv>();
 
@@ -61,6 +70,34 @@ users.patch("/me", zValidator("json", userSelfUpdateSchema), async (c) => {
 
   return c.json({ success: true, data: { user: result } });
 });
+
+users.patch(
+  "/me/password",
+  zValidator("json", userPasswordChangeSchema),
+  async (c) => {
+    const userId = c.get("jwtPayload").sub;
+    if (!passwordLimiter.take(userId)) {
+      return c.json(
+        {
+          success: false,
+          error: "Zbyt wiele prób zmiany hasła, spróbuj za kilka minut",
+        },
+        429,
+      );
+    }
+
+    const { currentPassword, newPassword } = c.req.valid("json");
+    const { data: result, error } = await tryCatch(
+      changeOwnPassword(userId, currentPassword, newPassword),
+    );
+
+    if (error) return serverError(c, error);
+    if (result === "NOT_FOUND") return c.json(NOT_FOUND, 404);
+    if (result === "WRONG_PASSWORD") return c.json(WRONG_PASSWORD, 400);
+
+    return c.json({ success: true, data: null });
+  },
+);
 
 users.get(
   "/",

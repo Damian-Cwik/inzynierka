@@ -1,6 +1,7 @@
 import { api } from "../lib/api";
 import { useAuthStore } from "../stores/useAuthStore";
 import {
+  changePasswordInputSchema,
   createUserInputSchema,
   emptyResponseSchema,
   listUsersParamsSchema,
@@ -10,6 +11,7 @@ import {
   userResponseSchema,
 } from "../types/users";
 import type {
+  ChangePasswordInput,
   CreateUserInput,
   ListUsersParams,
   UpdateProfileInput,
@@ -46,6 +48,15 @@ export async function updateMyProfile(
   syncAuthStore(parsed.data.user);
 
   return parsed.data.user;
+}
+
+export async function changeMyPassword(
+  input: ChangePasswordInput,
+): Promise<void> {
+  const body = changePasswordInputSchema.parse(input);
+  const response = await api.patch<unknown>("/users/me/password", body);
+
+  emptyResponseSchema.parse(response.data);
 }
 
 export async function listUsers(

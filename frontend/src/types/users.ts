@@ -78,6 +78,16 @@ export const updateUserInputSchema = z
     { error: "Podaj przynajmniej jedno pole do zmiany" },
   );
 
+export const changePasswordInputSchema = z
+  .strictObject({
+    currentPassword: z.string().min(1, "Podaj obecne hasło"),
+    newPassword: passwordInputSchema,
+  })
+  .refine((data) => data.currentPassword !== data.newPassword, {
+    error: "Nowe hasło musi różnić się od obecnego",
+    path: ["newPassword"],
+  });
+
 export const listUsersParamsSchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
   offset: z.number().int().min(0).optional(),
@@ -90,5 +100,6 @@ export type UserDto = z.infer<typeof userDtoSchema>;
 export type UserListData = z.infer<typeof userListResponseSchema>["data"];
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
 export type CreateUserInput = z.input<typeof createUserInputSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordInputSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserInputSchema>;
 export type ListUsersParams = z.infer<typeof listUsersParamsSchema>;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
   Bookmark,
   Layers,
@@ -10,7 +10,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { logout } from "@/services/authApi";
+import { useLogout } from "@/hooks/useLogout";
 import { canReserve } from "@/lib/roles";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { BUILDINGS } from "@/lib/campus";
@@ -26,19 +26,6 @@ interface DashboardHeaderProps {
 
 interface FloorButtonsProps extends DashboardHeaderProps {
   onAfterSelect?: () => void;
-}
-
-function useLogout(): () => Promise<void> {
-  const navigate = useNavigate();
-
-  return async () => {
-    try {
-      await logout();
-    } catch {
-      // clearAuth() wykonuje się w finally w authApi, więc kontynuujemy przekierowanie
-    }
-    await navigate({ to: "/auth", replace: true });
-  };
 }
 
 function FloorButtons({
@@ -199,13 +186,14 @@ function UserMenu() {
                 Panel admina
               </Link>
             )}
-            <button
-              type="button"
+            <Link
+              to="/settings"
+              onClick={() => setIsOpen(false)}
               className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
             >
               <Settings className="h-4 w-4" />
               Ustawienia
-            </button>
+            </Link>
             <button
               type="button"
               onClick={() => void handleLogout()}
@@ -349,13 +337,14 @@ function MobileMenu({
                 Moje Rezerwacje
               </button>
             )}
-            <button
-              type="button"
+            <Link
+              to="/settings"
+              onClick={onClose}
               className="flex w-full items-center gap-3 rounded-2xl bg-[#F7F8FA] px-4 py-3.5 text-sm font-bold text-gray-700 transition-colors hover:bg-[#F4F9F8] hover:text-[#0F5C4E]"
             >
               <Settings className="h-4 w-4" />
               Ustawienia
-            </button>
+            </Link>
           </div>
 
           <button
