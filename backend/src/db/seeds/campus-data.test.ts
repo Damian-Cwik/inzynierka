@@ -5,7 +5,7 @@ describe('buildCampusRows', () => {
   const { roomRows } = buildCampusRows();
   const onFloor = (id: string) => roomRows.filter((r) => r.floorId === id);
 
-  it('C1 keeps 6 bookable rooms', () => {
+  it('C1 keeps 6 rooms', () => {
     // Arrange
     const floorId = 'floor-c-1';
 
@@ -14,10 +14,9 @@ describe('buildCampusRows', () => {
 
     // Assert
     expect(rows).toHaveLength(6);
-    expect(rows.every((r) => !r.isPlaceholder)).toBe(true);
   });
 
-  it('C2 has 7 bookable rooms with the expected signatures and types', () => {
+  it('C2 has 7 rooms with the expected signatures and types', () => {
     // Arrange
     const floorId = 'floor-c-2';
 
@@ -34,13 +33,12 @@ describe('buildCampusRows', () => {
       'C212',
       'C213',
     ]);
-    expect(rows.every((r) => !r.isPlaceholder)).toBe(true);
     expect(rows.filter((r) => r.roomType === 'LECTURE')).toHaveLength(2);
     expect(rows.filter((r) => r.roomType === 'EXERCISE')).toHaveLength(5);
     expect(rows.find((r) => r.roomType === 'EXERCISE')?.name).toBe('Sala ćwiczeń');
   });
 
-  it('C3 has 7 bookable rooms with the expected signatures and types', () => {
+  it('C3 has 7 rooms with the expected signatures and types', () => {
     // Arrange
     const floorId = 'floor-c-3';
 
@@ -57,23 +55,22 @@ describe('buildCampusRows', () => {
       'C312',
       'C313',
     ]);
-    expect(rows.every((r) => !r.isPlaceholder)).toBe(true);
     expect(rows.filter((r) => r.roomType === 'LECTURE')).toHaveLength(2);
     expect(rows.filter((r) => r.roomType === 'EXERCISE')).toHaveLength(5);
   });
 
-  it('building D floors are placeholders', () => {
+  it('seeds only building C', () => {
     // Arrange
-    const floorIds = ['floor-d-0', 'floor-d-1'];
+    const { buildingRows, floorRows } = buildCampusRows();
 
     // Act
-    const floors = floorIds.map(onFloor);
+    const buildingCodes = buildingRows.map((b) => b.code);
+    const floorIds = floorRows.map((f) => f.id);
 
     // Assert
-    for (const rows of floors) {
-      expect(rows).toHaveLength(6);
-      expect(rows.every((r) => r.isPlaceholder)).toBe(true);
-    }
+    expect(buildingCodes).toEqual(['C']);
+    expect(floorIds).toEqual(['floor-c-1', 'floor-c-2', 'floor-c-3']);
+    expect(roomRows.every((r) => r.floorId.startsWith('floor-c-'))).toBe(true);
   });
 
   it('signatures and ids are unique', () => {

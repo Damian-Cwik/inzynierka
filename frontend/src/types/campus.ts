@@ -30,5 +30,4 @@ export interface Room {
   svgId: string;
   shape: RoomShape;
   bookings: Booking[];
-  isPlaceholder: boolean;
 }

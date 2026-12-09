@@ -84,13 +84,11 @@ export const FLOOR_PLANS: Record<string, FloorPlanDefinition> = {
 export const floorPlanKey = (code: string, level: number): string =>
   `${code}-${level}`;
 
-export function hasOwnFloorPlan(code: string, level: number): boolean {
-  return floorPlanKey(code, level) in FLOOR_PLANS;
-}
-
-/** Rzut dla piętra; gdy brak własnego (C3, D), poglądowo rzut C-1. */
-export function getFloorPlan(code: string, level: number): FloorPlanDefinition {
-  return FLOOR_PLANS[floorPlanKey(code, level)] ?? FLOOR_C1;
+export function getFloorPlan(
+  code: string,
+  level: number,
+): FloorPlanDefinition | undefined {
+  return FLOOR_PLANS[floorPlanKey(code, level)];
 }
 
 export function getShapeCenter(shape: RoomShape): { x: number; y: number } {

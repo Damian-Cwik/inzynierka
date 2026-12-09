@@ -91,9 +91,9 @@ reservations.post("/", canReserve, zValidator("json", createSchema), (c) => {
     if (result === "ROOM_NOT_FOUND") {
       return c.json({ success: false, error: "Nie znaleziono sali" }, 404);
     }
-    if (result === "ROOM_NOT_BOOKABLE") {
+    if (result === "ROOM_INACTIVE") {
       return c.json(
-        { success: false, error: "Tej sali nie można jeszcze rezerwować" },
+        { success: false, error: "Ta sala jest wyłączona z rezerwacji" },
         403,
       );
     }
@@ -190,9 +190,9 @@ reservations.post("/series", canReserve, zValidator("json", seriesSchema), (c) =
     if (result === "ROOM_NOT_FOUND") {
       return c.json({ success: false, error: "Nie znaleziono sali" }, 404);
     }
-    if (result === "ROOM_NOT_BOOKABLE") {
+    if (result === "ROOM_INACTIVE") {
       return c.json(
-        { success: false, error: "Tej sali nie można jeszcze rezerwować" },
+        { success: false, error: "Ta sala jest wyłączona z rezerwacji" },
         403,
       );
     }
@@ -297,9 +297,9 @@ reservations.patch("/:id", canReserve, zValidator("json", updateSchema), (c) => 
     if (result === "ROOM_NOT_FOUND") {
       return c.json({ success: false, error: "Nie znaleziono sali" }, 404);
     }
-    if (result === "ROOM_NOT_BOOKABLE") {
+    if (result === "ROOM_INACTIVE") {
       return c.json(
-        { success: false, error: "Tej sali nie można jeszcze rezerwować" },
+        { success: false, error: "Ta sala jest wyłączona z rezerwacji" },
         403,
       );
     }

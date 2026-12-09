@@ -6,7 +6,6 @@ import {
   REFERENCE_VIEWBOX_WIDTH,
   getFloorPlan,
   getShapeCenter,
-  hasOwnFloorPlan,
 } from "@/lib/floorGeometry";
 import { cn } from "@/lib/utils";
 import type { BuildingCode, Room, RoomShape } from "@/types/campus";
@@ -54,7 +53,7 @@ const STATUS_SHAPE: Record<RoomStatus, string> = {
   busy: "fill-[#EF4444]/30 stroke-[#EF4444] hover:fill-[#EF4444]/50",
 };
 
-function ShapeElement({
+export function ShapeElement({
   shape,
   className,
   strokeWidth,
@@ -97,11 +96,11 @@ export function FloorPlan({
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
   const plan = getFloorPlan(buildingCode, floor);
-  const { viewBox } = plan;
   // Obrysy i etykiety są w jednostkach viewBoxu, więc skalujemy je względem rzutu C-1.
-  const unit = viewBox.width / REFERENCE_VIEWBOX_WIDTH;
-  const isPlaceholder =
-    !hasOwnFloorPlan(buildingCode, floor) && rooms.some((r) => r.isPlaceholder);
+  const unit =
+    (plan?.viewBox.width ?? REFERENCE_VIEWBOX_WIDTH) / REFERENCE_VIEWBOX_WIDTH;
+  const hasNoActiveRooms =
+    plan !== undefined && !isLoading && !error && rooms.length === 0;
 
   const moveTooltip = (e: ReactPointerEvent<SVGGElement>, room: Room): void => {
     if (e.pointerType === "touch") return;
@@ -138,9 +137,9 @@ export function FloorPlan({
         </div>
 
         <div className="flex items-center gap-3">
-          {isPlaceholder && (
+          {hasNoActiveRooms && (
             <span className="rounded-full bg-[#FFF0E6] px-3 py-1.5 text-xs font-bold text-[#FF8A00]">
-              Podgląd poglądowy (rzut: Budynek C, Piętro 1)
+              Brak aktywnych sal
             </span>
           )}
           <div className="flex rounded-full border border-gray-50 bg-white p-1.5 shadow-[0_4px_20px_rgb(0,0,0,0.06)]">
@@ -188,9 +187,13 @@ export function FloorPlan({
               Spróbuj ponownie
             </button>
           </div>
+        ) : !plan ? (
+          <p className="m-auto text-sm font-bold text-gray-500">
+            Rzut w przygotowaniu
+          </p>
         ) : (
           <svg
-            viewBox={`0 0 ${viewBox.width} ${viewBox.height}`}
+            viewBox={`0 0 ${plan.viewBox.width} ${plan.viewBox.height}`}
             preserveAspectRatio="xMidYMid meet"
             role="group"
             aria-label="Rzut kondygnacji"
@@ -202,8 +205,8 @@ export function FloorPlan({
           >
             <image
               href={plan.imageUrl}
-              width={viewBox.width}
-              height={viewBox.height}
+              width={plan.viewBox.width}
+              height={plan.viewBox.height}
               aria-hidden="true"
             />
 

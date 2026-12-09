@@ -5,11 +5,16 @@ import { reservations, roles, users } from "../../db/schema.js";
 import { createTestDb } from "../../test/testDb.js";
 import { createReservation } from "../reservations/reservations.service.js";
 import { ensureAdmin } from "./admin.seed.js";
-import { adminReservationsQuerySchema } from "./admin.schema.js";
+import {
+  adminReservationsQuerySchema,
+  updateRoomSchema,
+} from "./admin.schema.js";
 import {
   getAdminStats,
   listAdminReservations,
   listAdminRooms,
+  listManagedRooms,
+  updateRoom,
 } from "./admin.service.js";
 
 let db: AppDatabase;
@@ -95,12 +100,12 @@ describe("listAdminReservations", () => {
 });
 
 describe("listAdminRooms / getAdminStats", () => {
-  it("pomija sale-placeholdery", () => {
+  it("zwraca wszystkie sale, także nieaktywne", () => {
     // Act
     const signatures = listAdminRooms(db).map((r) => r.signature);
 
     // Assert
-    expect(signatures).toEqual(["C101", "C102"]);
+    expect(signatures).toEqual(["C101", "C102", "C103"]);
   });
 
   it("liczy użytkowników, adminów i rezerwacje", () => {
@@ -225,5 +230,109 @@ describe("ensureAdmin", () => {
     // Assert
     expect(result).toBe("UPDATED");
     expect(row?.role).toBe("ADMIN");
+  });
+});
+
+describe("listManagedRooms", () => {
+  it("zwraca wszystkie sale z budynkiem, piętrem i liczbą przyszłych rezerwacji", () => {
+    // Arrange
+    const now = "2030-01-09T00:00:00.000Z";
+
+    // Act
+    const rooms = listManagedRooms(db, now);
+
+    // Assert
+    expect(rooms.map((r) => r.signature)).toEqual(["C101", "C102", "C103"]);
+    expect(rooms[0]).toMatchObject({
+      buildingCode: "C",
+      floor: 1,
+      isActive: true,
+      futureReservations: 1,
+    });
+    expect(rooms[2]).toMatchObject({ isActive: false, futureReservations: 0 });
+  });
+
+  it("nie liczy zakończonych rezerwacji jako przyszłych", () => {
+    // Arrange
+    const now = "2030-02-01T00:00:00.000Z";
+
+    // Act
+    const rooms = listManagedRooms(db, now);
+
+    // Assert
+    expect(rooms.every((r) => r.futureReservations === 0)).toBe(true);
+  });
+});
+
+describe("updateRoom", () => {
+  it("zmienia nazwę, typ i aktywność sali", () => {
+    // Arrange
+    const input = {
+      name: "Aula",
+      roomType: "EXERCISE" as const,
+      isActive: false,
+    };
+
+    // Act
+    const result = updateRoom(db, "room-a", input);
+
+    // Assert
+    expect(result).toMatchObject({
+      id: "room-a",
+      name: "Aula",
+      roomType: "EXERCISE",
+      isActive: false,
+    });
+  });
+
+  it("zmienia tylko podane pola", () => {
+    // Arrange
+    const input = { isActive: false };
+
+    // Act
+    const result = updateRoom(db, "room-b", input);
+
+    // Assert
+    expect(result).toMatchObject({
+      name: "Sala B",
+      roomType: "LAB",
+      isActive: false,
+    });
+  });
+
+  it("zwraca NOT_FOUND dla nieznanej sali", () => {
+    // Act
+    const result = updateRoom(db, "nope", { name: "X" });
+
+    // Assert
+    expect(result).toBe("NOT_FOUND");
+  });
+});
+
+describe("updateRoomSchema", () => {
+  it("odrzuca pusty obiekt, niepoprawny typ i pustą nazwę", () => {
+    // Arrange
+    const empty = {};
+    const badType = { roomType: "GYM" };
+    const blankName = { name: "   " };
+
+    // Act
+    const results = [empty, badType, blankName].map(
+      (v) => updateRoomSchema.safeParse(v).success,
+    );
+
+    // Assert
+    expect(results).toEqual([false, false, false]);
+  });
+
+  it("przycina nazwę", () => {
+    // Arrange
+    const input = { name: "  Sala 1  " };
+
+    // Act
+    const parsed = updateRoomSchema.parse(input);
+
+    // Assert
+    expect(parsed.name).toBe("Sala 1");
   });
 });

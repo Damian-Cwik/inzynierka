@@ -4,7 +4,13 @@ import {
   Outlet,
   redirect,
 } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, LayoutDashboard, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  DoorOpen,
+  LayoutDashboard,
+  Users,
+} from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
 
 export const Route = createFileRoute("/admin")({
@@ -20,6 +26,7 @@ export const Route = createFileRoute("/admin")({
 const NAV = [
   { to: "/admin", label: "Przegląd", icon: LayoutDashboard, exact: true },
   { to: "/admin/users", label: "Użytkownicy", icon: Users, exact: false },
+  { to: "/admin/rooms", label: "Pokoje", icon: DoorOpen, exact: false },
   {
     to: "/admin/reservations",
     label: "Rezerwacje",

@@ -9,18 +9,17 @@ export interface RoomWithReservations {
   name: string;
   roomType: RoomType;
   svgId: string;
-  isPlaceholder: boolean;
   reservations: { id: string; startTime: string; endTime: string; title: string }[];
 }
 
-/** Wszystkie sale, które można rezerwować (bez placeholderów), po sygnaturze. */
+/** Wszystkie sale, które można rezerwować (tylko aktywne), po sygnaturze. */
 export function listBookableRooms(
   database: AppDatabase,
 ): { id: string; signature: string; name: string }[] {
   return database
     .select({ id: rooms.id, signature: rooms.signature, name: rooms.name })
     .from(rooms)
-    .where(eq(rooms.isPlaceholder, false))
+    .where(eq(rooms.isActive, true))
     .orderBy(asc(rooms.signature))
     .all();
 }
@@ -43,12 +42,17 @@ export function listRoomsForFloor(
       name: rooms.name,
       roomType: rooms.roomType,
       svgId: rooms.svgId,
-      isPlaceholder: rooms.isPlaceholder,
     })
     .from(rooms)
     .innerJoin(floors, eq(rooms.floorId, floors.id))
     .innerJoin(buildings, eq(floors.buildingId, buildings.id))
-    .where(and(eq(buildings.code, buildingCode), eq(floors.level, level)))
+    .where(
+      and(
+        eq(buildings.code, buildingCode),
+        eq(floors.level, level),
+        eq(rooms.isActive, true),
+      ),
+    )
     .orderBy(asc(rooms.svgId))
     .all();
 

@@ -46,12 +46,8 @@ export function RoomDetailsTab({
     );
   }
 
-  const isBlocked = isOverlapping || isPast || room.isPlaceholder;
-  const blockedLabel = room.isPlaceholder
-    ? "Sala niedostępna"
-    : isPast
-      ? "Termin minął"
-      : "Występuje kolizja";
+  const isBlocked = isOverlapping || isPast;
+  const blockedLabel = isPast ? "Termin minął" : "Występuje kolizja";
   const range = `${formatTime(selectedStart)} - ${formatTime(selectedStart + duration)}`;
   const dayBookings = room.bookings.filter((b) => b.date === date);
   const statusMeta: Record<RoomStatus, { label: string; color: string }> = {

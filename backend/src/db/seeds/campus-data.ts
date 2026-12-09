@@ -19,11 +19,9 @@ export interface RoomTemplate {
 
 export const BUILDING_SEEDS: readonly BuildingSeed[] = [
   { id: 'building-c', code: 'C', name: 'Budynek C', levels: [1, 2, 3] },
-  { id: 'building-d', code: 'D', name: 'Budynek D', levels: [0, 1] },
 ];
 
-/** Domyślny zestaw (placeholdery pięter bez własnego rzutu; C-1 ma ten sam układ). */
-const DEFAULT_TEMPLATES: readonly RoomTemplate[] = [
+const C1_TEMPLATES: readonly RoomTemplate[] = [
   { svgId: 'slot-1', numbers: [1, 2], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
   { svgId: 'slot-2', numbers: [6], name: 'Sala wykładowa', roomType: ROOM_TYPES.LECTURE },
   { svgId: 'slot-3', numbers: [5], name: 'Pracownia komputerowa', roomType: ROOM_TYPES.LAB },
@@ -53,13 +51,10 @@ const C3_TEMPLATES: readonly RoomTemplate[] = [
 ];
 
 export const ROOM_TEMPLATES_BY_FLOOR: Readonly<Record<string, readonly RoomTemplate[]>> = {
-  'C-1': DEFAULT_TEMPLATES,
+  'C-1': C1_TEMPLATES,
   'C-2': C2_TEMPLATES,
   'C-3': C3_TEMPLATES,
 };
-
-/** Piętra z własnym rzutem, na których sale są rezerwowalne. */
-export const BOOKABLE_FLOORS = new Set(['C-1', 'C-2', 'C-3']);
 
 export const floorId = (code: BuildingCode, level: number): string =>
   `floor-${code.toLowerCase()}-${level}`;
@@ -88,7 +83,7 @@ export function buildCampusRows() {
   const roomRows = BUILDING_SEEDS.flatMap((building) =>
     building.levels.flatMap((level) => {
       const key = `${building.code}-${level}`;
-      const templates = ROOM_TEMPLATES_BY_FLOOR[key] ?? DEFAULT_TEMPLATES;
+      const templates = ROOM_TEMPLATES_BY_FLOOR[key] ?? [];
       return templates.map((tpl) => ({
         id: roomId(building.code, level, tpl.svgId),
         floorId: floorId(building.code, level),
@@ -96,7 +91,6 @@ export function buildCampusRows() {
         name: tpl.name,
         roomType: tpl.roomType,
         svgId: tpl.svgId,
-        isPlaceholder: !BOOKABLE_FLOORS.has(key),
       }));
     }),
   );

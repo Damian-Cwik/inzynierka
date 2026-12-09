@@ -22,7 +22,6 @@ const roomsResponseSchema = z.object({
         name: z.string(),
         roomType: z.string(),
         svgId: z.string(),
-        isPlaceholder: z.boolean(),
         reservations: z.array(
           z.object({
             id: z.string(),
@@ -76,7 +75,9 @@ export async function getRooms(
 
   const parsed = roomsResponseSchema.parse(payload);
 
-  const { shapes } = getFloorPlan(code, floor);
+  const plan = getFloorPlan(code, floor);
+  if (!plan) return [];
+  const { shapes } = plan;
 
   return parsed.data.rooms.flatMap((room): Room[] => {
     const shape = shapes[room.svgId];
@@ -93,7 +94,6 @@ export async function getRooms(
         svgId: room.svgId,
         shape,
         bookings: room.reservations.map(toBooking),
-        isPlaceholder: room.isPlaceholder,
       },
     ];
   });

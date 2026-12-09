@@ -60,7 +60,10 @@ export function ReservationEditModal({
       description={`${reservation.userName} (${reservation.userEmail})`}
       onClose={onClose}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        className="flex flex-col gap-4"
+      >
         <Field label="Tytuł">
           <input
             className={fieldClass}
@@ -123,7 +126,11 @@ export function ReservationEditModal({
           >
             Anuluj
           </button>
-          <button type="submit" className={primaryButtonClass} disabled={isBusy}>
+          <button
+            type="submit"
+            className={primaryButtonClass}
+            disabled={isBusy}
+          >
             Zapisz
           </button>
         </div>

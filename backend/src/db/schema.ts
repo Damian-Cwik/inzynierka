@@ -82,7 +82,7 @@ export const rooms = snakeCase.table(
     roomType: text({ enum: ROOM_TYPE_NAMES }).notNull(),
     svgId: text().notNull(),
     description: text(),
-    isPlaceholder: integer({ mode: "boolean" }).notNull().default(false),
+    isActive: integer({ mode: "boolean" }).notNull().default(true),
   },
   (t) => [
     unique("rooms_floor_svg_unique").on(t.floorId, t.svgId),

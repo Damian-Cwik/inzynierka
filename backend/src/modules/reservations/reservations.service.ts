@@ -26,7 +26,7 @@ export interface CreateReservationsInput {
 export type CreateReservationsResult =
   | ReservationRow[]
   | "ROOM_NOT_FOUND"
-  | "ROOM_NOT_BOOKABLE"
+  | "ROOM_INACTIVE"
   | "SLOT_TAKEN";
 
 /**
@@ -44,12 +44,12 @@ export function createReservations(
   return database.transaction(
     (tx): CreateReservationsResult => {
       const room = tx
-        .select({ id: rooms.id, isPlaceholder: rooms.isPlaceholder })
+        .select({ id: rooms.id, isActive: rooms.isActive })
         .from(rooms)
         .where(eq(rooms.id, input.roomId))
         .get();
       if (!room) return "ROOM_NOT_FOUND";
-      if (room.isPlaceholder) return "ROOM_NOT_BOOKABLE";
+      if (!room.isActive) return "ROOM_INACTIVE";
 
       // Nakładanie: existing.start < new.end AND existing.end > new.start
       for (const slot of input.slots) {
@@ -103,7 +103,7 @@ export interface CreateReservationInput {
 export type CreateReservationResult =
   | ReservationRow
   | "ROOM_NOT_FOUND"
-  | "ROOM_NOT_BOOKABLE"
+  | "ROOM_INACTIVE"
   | "SLOT_TAKEN";
 
 /** Pojedyncza rezerwacja (wariant dla jednego przedziału). */
@@ -188,7 +188,7 @@ export type UpdateReservationResult =
   | "NOT_FOUND"
   | "FORBIDDEN"
   | "ROOM_NOT_FOUND"
-  | "ROOM_NOT_BOOKABLE"
+  | "ROOM_INACTIVE"
   | "SLOT_TAKEN";
 
 /**
@@ -214,12 +214,12 @@ export function updateReservation(
       }
 
       const room = tx
-        .select({ id: rooms.id, isPlaceholder: rooms.isPlaceholder })
+        .select({ id: rooms.id, isActive: rooms.isActive })
         .from(rooms)
         .where(eq(rooms.id, input.roomId))
         .get();
       if (!room) return "ROOM_NOT_FOUND";
-      if (room.isPlaceholder) return "ROOM_NOT_BOOKABLE";
+      if (!room.isActive) return "ROOM_INACTIVE";
 
       if (hasConflict(tx, input.roomId, input.startTime, input.endTime, id)) {
         return "SLOT_TAKEN";

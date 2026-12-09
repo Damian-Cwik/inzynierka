@@ -72,7 +72,10 @@ export function UserFormModal({
       title={isEdit ? "Edytuj użytkownika" : "Nowy użytkownik"}
       onClose={onClose}
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        className="flex flex-col gap-4"
+      >
         <Field label="Imię i nazwisko">
           <input
             className={fieldClass}
@@ -130,7 +133,11 @@ export function UserFormModal({
           >
             Anuluj
           </button>
-          <button type="submit" className={primaryButtonClass} disabled={isBusy}>
+          <button
+            type="submit"
+            className={primaryButtonClass}
+            disabled={isBusy}
+          >
             Zapisz
           </button>
         </div>

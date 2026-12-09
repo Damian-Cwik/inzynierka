@@ -112,7 +112,7 @@ function BuildingSwitch({
           type="button"
           aria-pressed={b.code === building.code}
           onClick={() => onBuildingChange(b.code)}
-          className={`rounded-full px-4 py-2 text-sm font-semibold transition-all duration-300 ${
+          className={`rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all duration-300 ${
             b.code === building.code
               ? "bg-[#0F5C4E] text-white shadow-md"
               : "text-gray-500 hover:bg-gray-50"

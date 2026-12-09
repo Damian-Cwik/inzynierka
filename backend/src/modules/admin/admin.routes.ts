@@ -5,11 +5,17 @@ import { serverError } from "../../lib/responses.js";
 import { requireRole } from "../../middleware/require-role.js";
 import { requireAuth } from "../auth/auth.middleware.js";
 import type { AuthEnv } from "../auth/auth.middleware.js";
-import { adminReservationsQuerySchema } from "./admin.schema.js";
+import { broadcastRoomsInvalidate } from "../realtime/ws.hub.js";
+import {
+  adminReservationsQuerySchema,
+  updateRoomSchema,
+} from "./admin.schema.js";
 import {
   getAdminStats,
   listAdminReservations,
   listAdminRooms,
+  listManagedRooms,
+  updateRoom,
 } from "./admin.service.js";
 
 const admin = new Hono<AuthEnv>();
@@ -28,6 +34,28 @@ admin.get("/stats", (c) => {
 admin.get("/rooms", (c) => {
   try {
     return c.json({ success: true, data: { rooms: listAdminRooms(db) } });
+  } catch (error) {
+    return serverError(c, error);
+  }
+});
+
+admin.get("/rooms/manage", (c) => {
+  try {
+    const rooms = listManagedRooms(db, new Date().toISOString());
+    return c.json({ success: true, data: { rooms } });
+  } catch (error) {
+    return serverError(c, error);
+  }
+});
+
+admin.patch("/rooms/:id", zValidator("json", updateRoomSchema), (c) => {
+  try {
+    const result = updateRoom(db, c.req.param("id"), c.req.valid("json"));
+    if (result === "NOT_FOUND") {
+      return c.json({ success: false, error: "Nie znaleziono sali" }, 404);
+    }
+    broadcastRoomsInvalidate();
+    return c.json({ success: true, data: { room: result } });
   } catch (error) {
     return serverError(c, error);
   }

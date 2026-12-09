@@ -100,7 +100,7 @@ describe("busyForDate", () => {
 });
 
 describe("buildAssistantContext", () => {
-  it("zawiera typ sali, wolne okna i własne rezerwacje, bez placeholderów", () => {
+  it("zawiera typ sali, wolne okna i własne rezerwacje, bez nieaktywnych sal", () => {
     // Arrange
     const db = createTestDb();
     book(db, "room-a", "10:00", "12:00");
@@ -159,7 +159,7 @@ describe("validateProposals", () => {
     });
   });
 
-  it("odrzuca kolizję, placeholder, nieistniejącą salę i przeszłość", () => {
+  it("odrzuca kolizję, nieistniejącą salę i przeszłość", () => {
     // Arrange
     const db = createTestDb();
     book(db, "room-a", "14:00", "15:00", "u2");
@@ -169,7 +169,6 @@ describe("validateProposals", () => {
       db,
       [
         proposal,
-        { ...proposal, roomSignature: "C103" },
         { ...proposal, roomSignature: "ZZZ" },
         { ...proposal, roomSignature: "C102", date: "2026-10-01" },
       ],

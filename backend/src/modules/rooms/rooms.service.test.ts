@@ -10,7 +10,7 @@ beforeEach(() => {
 });
 
 describe("listBookableRooms", () => {
-  it("zwraca sale rezerwowalne posortowane po sygnaturze, bez placeholderów", () => {
+  it("zwraca aktywne sale posortowane po sygnaturze, bez nieaktywnych", () => {
     // Act
     const result = listBookableRooms(db);
 
@@ -45,14 +45,24 @@ describe("listRoomsForFloor", () => {
     expect(unknownFloor).toEqual([]);
   });
 
-  it("zwraca wszystkie sale piętra z placeholderem, posortowane po svgId", () => {
+  it("zwraca tylko aktywne sale piętra, posortowane po svgId", () => {
     // Act
     const result = listRoomsForFloor(db, "C", 1, NOW, HORIZON);
 
     // Assert
-    expect(result.map((r) => r.signature)).toEqual(["C101", "C102", "C103"]);
-    expect(result[2]?.isPlaceholder).toBe(true);
+    expect(result.map((r) => r.signature)).toEqual(["C101", "C102"]);
     expect(result.every((r) => r.reservations.length === 0)).toBe(true);
+  });
+
+  it("zwraca puste, gdy wszystkie sale piętra są nieaktywne", () => {
+    // Arrange
+    db.$client.prepare("UPDATE rooms SET is_active = 0").run();
+
+    // Act
+    const result = listRoomsForFloor(db, "C", 1, NOW, HORIZON);
+
+    // Assert
+    expect(result).toEqual([]);
   });
 
   it("dołącza tylko rezerwacje aktywne lub przyszłe, w obrębie horyzontu", () => {

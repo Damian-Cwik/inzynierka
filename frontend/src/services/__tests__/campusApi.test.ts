@@ -6,7 +6,7 @@ vi.mock("@/lib/api", () => ({ api: { get } }));
 
 import { getRooms } from "../campusApi";
 
-const [knownSvgId] = Object.keys(getFloorPlan("C", 1).shapes);
+const [knownSvgId] = Object.keys(getFloorPlan("C", 1)!.shapes);
 
 const apiRoom = (overrides: Record<string, unknown> = {}) => ({
   id: "room-1",
@@ -14,7 +14,6 @@ const apiRoom = (overrides: Record<string, unknown> = {}) => ({
   name: "Sala A",
   roomType: "LECTURE",
   svgId: knownSvgId,
-  isPlaceholder: false,
   reservations: [],
   ...overrides,
 });
@@ -42,7 +41,7 @@ describe("getRooms", () => {
 
   it("zamienia kody typów sal na polskie etykiety", async () => {
     // Arrange
-    const ids = Object.keys(getFloorPlan("C", 1).shapes);
+    const ids = Object.keys(getFloorPlan("C", 1)!.shapes);
     respond([
       apiRoom({ id: "a", svgId: ids[0], roomType: "LECTURE" }),
       apiRoom({ id: "b", svgId: ids[1], roomType: "LAB" }),
@@ -137,5 +136,16 @@ describe("getRooms", () => {
 
     // Assert
     await expect(result).rejects.toThrow("Brak połączenia");
+  });
+
+  it("zwraca puste dla piętra bez rzutu", async () => {
+    // Arrange
+    respond([apiRoom()]);
+
+    // Act
+    const rooms = await getRooms("D", 0);
+
+    // Assert
+    expect(rooms).toEqual([]);
   });
 });

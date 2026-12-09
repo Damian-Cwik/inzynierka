@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  FLOOR_PLANS,
-  getFloorPlan,
-  getShapeCenter,
-  hasOwnFloorPlan,
-} from "../floorGeometry";
+import { FLOOR_PLANS, getFloorPlan, getShapeCenter } from "../floorGeometry";
 
 function bounds(shape: (typeof FLOOR_PLANS)[string]["shapes"][string]) {
   if (shape.kind === "rect") {
@@ -60,7 +55,7 @@ describe("floorGeometry", () => {
     expect(c2ViewBox).toEqual({ width: 2660, height: 1230 });
   });
 
-  it("falls back to the C-1 plan for floors without their own plan", () => {
+  it("returns the plan for floors that have one and undefined for the rest", () => {
     // Act
     const c2Plan = getFloorPlan("C", 2);
     const c3Plan = getFloorPlan("C", 3);
@@ -71,14 +66,18 @@ describe("floorGeometry", () => {
     expect(c3Plan).toBe(FLOOR_PLANS["C-3"]);
     expect(Object.keys(FLOOR_PLANS["C-3"]!.shapes)).toHaveLength(7);
     expect(FLOOR_PLANS["C-3"]!.viewBox).toEqual({ width: 2670, height: 1310 });
-    expect(dPlan).toBe(FLOOR_PLANS["C-1"]);
-    expect(hasOwnFloorPlan("C", 2)).toBe(true);
-    expect(hasOwnFloorPlan("D", 1)).toBe(false);
+    expect(dPlan).toBeUndefined();
   });
 
   it("computes the center of a rect shape", () => {
     // Arrange
-    const shape = { kind: "rect", x: 10, y: 20, width: 100, height: 50 } as const;
+    const shape = {
+      kind: "rect",
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+    } as const;
 
     // Act
     const center = getShapeCenter(shape);

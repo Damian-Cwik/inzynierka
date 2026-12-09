@@ -106,7 +106,7 @@ describe("updateReservation", () => {
       userId: "admin",
       role: "ADMIN",
     });
-    const placeholder = updateReservation(
+    const inactive = updateReservation(
       db,
       row.id,
       { ...input, roomId: "room-p" },
@@ -123,7 +123,7 @@ describe("updateReservation", () => {
     expect(missing).toBe("NOT_FOUND");
     expect(forbidden).toBe("FORBIDDEN");
     expect(byAdmin).toMatchObject({ roomId: "room-b" });
-    expect(placeholder).toBe("ROOM_NOT_BOOKABLE");
+    expect(inactive).toBe("ROOM_INACTIVE");
     expect(unknownRoom).toBe("ROOM_NOT_FOUND");
   });
 });

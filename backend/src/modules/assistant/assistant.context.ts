@@ -108,7 +108,7 @@ export function listBookableRooms(database: AppDatabase): BookableRoom[] {
     .from(rooms)
     .innerJoin(floors, eq(rooms.floorId, floors.id))
     .innerJoin(buildings, eq(floors.buildingId, buildings.id))
-    .where(eq(rooms.isPlaceholder, false))
+    .where(eq(rooms.isActive, true))
     .orderBy(asc(buildings.code), asc(floors.level), asc(rooms.signature))
     .all();
 }

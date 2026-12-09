@@ -35,7 +35,6 @@ const baseRoom: Room = {
   svgId: "slot-1",
   shape: { kind: "rect", x: 0, y: 0, width: 100, height: 100 },
   bookings: [],
-  isPlaceholder: false,
 };
 
 const freeRoom: Room = baseRoom;

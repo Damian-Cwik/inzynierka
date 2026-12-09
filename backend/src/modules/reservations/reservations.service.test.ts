@@ -111,17 +111,17 @@ describe("createReservation - kolizje", () => {
     expect(typeof result).toBe("object");
   });
 
-  it("odrzuca nieistniejącą salę i placeholder", () => {
+  it("odrzuca nieistniejącą i nieaktywną salę", () => {
     // Arrange
     const db = createTestDb();
 
     // Act
     const missing = book(db, "10:00", "11:00", { roomId: "nope" });
-    const placeholder = book(db, "10:00", "11:00", { roomId: "room-p" });
+    const inactive = book(db, "10:00", "11:00", { roomId: "room-p" });
 
     // Assert
     expect(missing).toBe("ROOM_NOT_FOUND");
-    expect(placeholder).toBe("ROOM_NOT_BOOKABLE");
+    expect(inactive).toBe("ROOM_INACTIVE");
   });
 });
 

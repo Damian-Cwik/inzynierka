@@ -36,6 +36,31 @@ export const adminRoomsResponseSchema = z.object({
   data: z.object({ rooms: z.array(adminRoomSchema) }),
 });
 
+export const ROOM_TYPE_VALUES = ["LECTURE", "LAB", "EXERCISE"] as const;
+export const roomTypeSchema = z.enum(ROOM_TYPE_VALUES);
+
+export const managedRoomSchema = z.object({
+  id: z.string(),
+  signature: z.string(),
+  name: z.string(),
+  roomType: roomTypeSchema,
+  isActive: z.boolean(),
+  svgId: z.string(),
+  buildingCode: z.string(),
+  floor: z.number().int(),
+  futureReservations: z.number().int(),
+});
+
+export const managedRoomsResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({ rooms: z.array(managedRoomSchema) }),
+});
+
+export const managedRoomResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({ room: managedRoomSchema }),
+});
+
 export const adminStatsResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
@@ -80,4 +105,11 @@ export type AdminReservationList = z.infer<
   typeof adminReservationListResponseSchema
 >["data"];
 export type AdminRoom = z.infer<typeof adminRoomSchema>;
+export type RoomTypeValue = z.infer<typeof roomTypeSchema>;
+export type ManagedRoom = z.infer<typeof managedRoomSchema>;
+export interface UpdateRoomInput {
+  name?: string;
+  roomType?: RoomTypeValue;
+  isActive?: boolean;
+}
 export type AdminStats = z.infer<typeof adminStatsResponseSchema>["data"];

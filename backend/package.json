@@ -9,6 +9,7 @@
     "db:seed-roles": "tsx --env-file=.env src/db/seeds/seed-roles.ts",
     "db:seed-campus": "tsx --env-file=.env src/db/seeds/seed-campus.ts",
     "db:seed-admin": "tsx --env-file=.env src/db/seeds/seed-admin.ts",
+    "db:remove-building-d": "tsx --env-file=.env src/db/seeds/remove-building-d.ts",
     "db:clean": "tsx --env-file=.env src/db/seeds/clean-db.ts",
     "db:seed": "pnpm db:seed-roles && pnpm db:seed-campus && pnpm db:seed-admin",
     "test": "vitest run",

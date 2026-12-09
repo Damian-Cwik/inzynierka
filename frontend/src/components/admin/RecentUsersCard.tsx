@@ -34,9 +34,7 @@ export function RecentUsersCard({
                   <p className="truncate text-sm font-bold text-gray-900">
                     {user.name}
                   </p>
-                  <p className="truncate text-xs text-gray-500">
-                    {user.email}
-                  </p>
+                  <p className="truncate text-xs text-gray-500">{user.email}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <span

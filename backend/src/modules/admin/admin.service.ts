@@ -1,7 +1,10 @@
 import { and, asc, count, desc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import type { AppDatabase } from "../../db/index.js";
+import type { RoomType } from "../../db/schema.js";
 import {
   APP_ROLES,
+  buildings,
+  floors,
   reservations,
   roles,
   rooms,
@@ -9,7 +12,7 @@ import {
 } from "../../db/schema.js";
 import { campusToday, utcToWall, wallToUtc } from "../../lib/campusTime.js";
 import { END_OF_DAY_LABEL } from "../reservations/reservations.time.js";
-import type { AdminReservationsQuery } from "./admin.schema.js";
+import type { AdminReservationsQuery, UpdateRoomInput } from "./admin.schema.js";
 
 export interface AdminReservationDto {
   id: string;
@@ -130,9 +133,75 @@ export function listAdminRooms(database: AppDatabase) {
   return database
     .select({ id: rooms.id, signature: rooms.signature, name: rooms.name })
     .from(rooms)
-    .where(eq(rooms.isPlaceholder, false))
     .orderBy(asc(rooms.signature))
     .all();
+}
+
+export interface ManagedRoomDto {
+  id: string;
+  signature: string;
+  name: string;
+  roomType: RoomType;
+  isActive: boolean;
+  svgId: string;
+  buildingCode: string;
+  floor: number;
+  futureReservations: number;
+}
+
+export function listManagedRooms(
+  database: AppDatabase,
+  nowIso: string,
+): ManagedRoomDto[] {
+  const futureCounts = new Map(
+    database
+      .select({ roomId: reservations.roomId, total: count() })
+      .from(reservations)
+      .where(gt(reservations.endTime, nowIso))
+      .groupBy(reservations.roomId)
+      .all()
+      .map((row) => [row.roomId, row.total]),
+  );
+
+  return database
+    .select({
+      id: rooms.id,
+      signature: rooms.signature,
+      name: rooms.name,
+      roomType: rooms.roomType,
+      isActive: rooms.isActive,
+      svgId: rooms.svgId,
+      buildingCode: buildings.code,
+      floor: floors.level,
+    })
+    .from(rooms)
+    .innerJoin(floors, eq(rooms.floorId, floors.id))
+    .innerJoin(buildings, eq(floors.buildingId, buildings.id))
+    .orderBy(asc(buildings.code), asc(floors.level), asc(rooms.signature))
+    .all()
+    .map((room) => ({
+      ...room,
+      futureReservations: futureCounts.get(room.id) ?? 0,
+    }));
+}
+
+export function updateRoom(
+  database: AppDatabase,
+  id: string,
+  input: UpdateRoomInput,
+): ManagedRoomDto | "NOT_FOUND" {
+  const updated = database
+    .update(rooms)
+    .set(input)
+    .where(eq(rooms.id, id))
+    .returning({ id: rooms.id })
+    .get();
+  if (!updated) return "NOT_FOUND";
+
+  const room = listManagedRooms(database, new Date().toISOString()).find(
+    (r) => r.id === id,
+  );
+  return room ?? "NOT_FOUND";
 }
 
 export const STATS_DAYS_BACK = 7;
